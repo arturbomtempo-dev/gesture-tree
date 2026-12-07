@@ -417,45 +417,40 @@ def test_a_twirl_right_after_rest_is_recognized_within_a_third_of_a_second(clock
     assert all((f.omega > 0) == clockwise for f in frames if f.circling)
 
 
-def snaps(frames) -> list[float]:
-    return [f.time for f in frames if f.snap]
+def touches(frames) -> list[float]:
+    return [f.time for f in frames if f.touch]
 
 
-def test_snapping_the_fingers_snaps_once():
-    script = Script().still((0.5, 0.5), 0.5, pose="pinch")
-    snapped_at = script.t
-    frames = run(script.still((0.5, 0.5), 0.8, pose="snapped").real(jitter=0.002))
-    times = snaps(frames)
+def test_touching_the_thumb_with_the_middle_finger_fires_once_right_away():
+    script = Script().still((0.5, 0.5), 0.5, pose="open")
+    began = script.t
+    frames = run(script.still((0.5, 0.5), 1.0, pose="touch").real(jitter=0.002))
+    times = touches(frames)
 
     assert len(times) == 1
-    assert snapped_at <= times[0] < snapped_at + 0.1
+    assert began < times[0] < began + 0.2
 
 
-def test_a_snap_survives_a_blurred_frame():
-    script = Script().still((0.5, 0.5), 0.5, pose="pinch").lost(2 / 30).still((0.5, 0.5), 0.5, pose="snapped")
+def test_touching_again_fires_again_after_the_fingers_part():
+    script = Script().still((0.5, 0.5), 0.6, pose="touch").still((0.5, 0.5), 0.5, pose="open")
 
-    assert len(snaps(run(script.real(jitter=0.002)))) == 1
-
-
-def test_opening_a_pinch_is_not_a_snap():
-    script = Script().still((0.5, 0.5), 0.5, pose="pinch").still((0.5, 0.5), 0.8, pose="open")
-
-    assert snaps(run(script.real(jitter=0.002))) == []
+    assert len(touches(run(script.still((0.5, 0.5), 0.6, pose="touch").real(jitter=0.002)))) == 2
 
 
-def test_slowly_closing_a_pinch_into_a_fist_is_not_a_snap():
-    pinch, fist = hand((0.5, 0.5), pose="pinch"), hand((0.5, 0.5), pose="fist")
-    samples = [(i / 30, pinch) for i in range(15)]
-    samples += [(0.5 + i / 30, pinch + (fist - pinch) * (i + 1) / 9) for i in range(9)]
-    samples += [(0.8 + i / 30, fist) for i in range(15)]
+def test_a_brush_of_the_fingers_is_not_a_touch():
+    script = Script().still((0.5, 0.5), 0.5, pose="open").still((0.5, 0.5), 1 / 30, pose="touch")
 
-    assert snaps(run(samples)) == []
+    assert touches(run(script.still((0.5, 0.5), 0.5, pose="open").samples)) == []
 
 
-def test_twirls_and_open_hands_never_snap():
-    script = Script().still((0.5, 0.45), 0.5).twirl(2.0).still((0.5, 0.5), 1.0, pose="open")
-
-    assert snaps(run(script.real())) == []
+def test_pointing_fists_and_twirls_never_touch():
+    for script in (
+        Script().still((0.5, 0.5), 1.0, pose="point"),
+        Script().still((0.5, 0.5), 1.0, pose="fist"),
+        Script().still((0.5, 0.45), 0.5).twirl(2.0),
+        Script().still((0.5, 0.5), 1.0, pose="open"),
+    ):
+        assert touches(run(script.real())) == []
 
 
 def two_hands(left: Script, right: Script) -> list:
@@ -492,6 +487,16 @@ def test_open_or_pointing_hands_moving_down_never_tilt():
         script = Script().still((0.5, 0.3), 0.5, pose=pose).stroke((0.5, 0.3), (0.5, 0.6), 0.4, pose=pose)
 
         assert not any(f.tilting for f in run(script.real()))
+
+
+def test_the_view_stays_when_the_open_hand_goes_back():
+    script = Script().still((0.5, 0.3), 0.5, pose="fist").stroke((0.5, 0.3), (0.5, 0.6), 0.4, pose="fist")
+    script.still((0.5, 0.6), 2 / 30, pose="open").stroke((0.5, 0.6), (0.5, 0.3), 0.3, pose="open")
+    frames = run(script.real())
+    pulled = tilt_of(frames)
+
+    assert pulled > 0.15
+    assert tilt_of([f for f in frames if f.time > 0.9 + 2 / 30]) == pytest.approx(0.0, abs=0.01)
 
 
 def test_opening_the_hand_lets_go_of_the_view():

@@ -1,9 +1,13 @@
 """Drives the show from the user's hands: opening the hand lets a drop of light fall and plant
-the base of the tree, twirling the index finger builds and decorates it, snapping the fingers
-lights the star on top, moving or pointing the finger down drops the gifts, moving a closed
+the base of the tree, twirling the index finger builds and decorates it, touching the thumb
+with the middle finger lights the star on top, moving or pointing the finger down drops the gifts, moving a closed
 hand down or up tilts the view to see the tree from above or below, stretching both open
 hands apart or together zooms, and, once the tree is finished, twirling spins it like a
 flywheel that keeps some momentum after the hand stops.
+
+Once the tree is decorated, every control works on its own and in any order: the star, the
+gifts, the view and the spin. The star is not part of the story, it lights whenever it is asked
+for (or on its own when the show plays by itself), and the view stays wherever it was left.
 
 The story has a playhead (what is on screen) and a target (where the gestures asked it to go).
 While building, the target grows every frame with the smoothed speed of the twirling finger,
@@ -44,7 +48,7 @@ class Controls:
     zoom: float = 1.0
     drop: bool = False
     release: tuple[float, float] | None = None
-    snap: bool = False
+    touch: bool = False
     tilt: float = 0.0
 
 
@@ -88,6 +92,8 @@ class Director:
         self.seed_x = 0.5
         self.against = 0.0
         self.untwirled = math.inf
+        self.clock = 0.0
+        self.star_since: float | None = None
         self.events: list[str] = []
 
     @property
@@ -123,10 +129,21 @@ class Director:
 
     @property
     def decorated(self) -> bool:
-        """Whether the tree is decorated and waits for the snap that lights the star."""
-        return tl.DECORATED - 1e-6 <= self.story < tl.BUILT and not self.autoplay
+        """Whether the tree is decorated, so the star can be lit."""
+        return self.story >= tl.DECORATED - 1e-6
+
+    @property
+    def star_age(self) -> float | None:
+        """How long the star has been lit, or None while it is not."""
+        return None if self.star_since is None else self.clock - self.star_since
+
+    def light_star(self) -> None:
+        if self.star_since is None and self.decorated:
+            self.star_since = self.clock
+            self.events.append("star")
 
     def update(self, dt: float, controls: Controls) -> None:
+        self.clock += dt
         stage = self.stage
 
         self._advance_target(dt, stage, controls)
@@ -134,6 +151,9 @@ class Director:
 
         if self.stage != stage:
             self.events.append(self.stage.value)
+
+        if controls.touch or (self.autoplay and self.story >= tl.STAR):
+            self.light_star()
 
         if controls.zoom != 1.0:
             stretched = self.zoom_target * controls.zoom**self.STRETCH_GAIN
@@ -160,9 +180,6 @@ class Director:
         if self.autoplay or stage not in (Stage.INTRO, Stage.BUILD):
             return 1.0
 
-        if self.story >= tl.DECORATED - 1e-6:
-            return 1.0
-
         if self.story >= tl.PLANTED:
             return self.BUILD_RATE
 
@@ -183,13 +200,9 @@ class Director:
             return
 
         if stage == Stage.BUILD:
-            if controls.snap and self.decorated:
-                self.target = tl.BUILT
-                return
-
-            if controls.circling and self.story >= tl.SEED.end and self.target < tl.DECORATED:
+            if controls.circling and self.story >= tl.SEED.end:
                 gain = self._twirl_pace(controls) * dt
-                reach = min(tl.DECORATED, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
+                reach = min(tl.BUILT, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
                 self.target = max(self.target, reach)
             return
 
@@ -198,16 +211,19 @@ class Director:
 
     def _spin(self, dt: float, controls: Controls) -> None:
         """Turns the tree with the twirl: gently while it is being built, faster once it is
-        finished, and lets it coast back to its idle spin, the same way, afterwards."""
+        finished, and lets it coast back to its idle spin, the same way, afterwards. Seen from
+        below, the front of the tree is at the top of the screen, so the way flips and the tree
+        still turns the way the finger does on screen."""
         built = self.stage in (Stage.GIFTS, Stage.FINALE)
-        twirling = controls.circling and controls.omega != 0.0
-        turning = twirling and self._steady(dt, controls.omega)
+        omega = -controls.omega if self.pitch < 0.0 else controls.omega
+        twirling = controls.circling and omega != 0.0
+        turning = twirling and self._steady(dt, omega)
         self.untwirled = 0.0 if twirling else self.untwirled + dt
 
         if turning:
             self.base_spin = math.copysign(self.BASE_SPIN, self.heading)
             gain, cap = (self.SPIN_GAIN, self.MAX_SPIN) if built else (self.BUILD_SPIN_GAIN, self.MAX_BUILD_SPIN)
-            speed = max(self.BASE_SPIN, min(cap, abs(controls.omega) * gain))
+            speed = max(self.BASE_SPIN, min(cap, abs(omega) * gain))
             goal = math.copysign(speed, self.heading)
             rate = self.GRIP_RATE
         else:

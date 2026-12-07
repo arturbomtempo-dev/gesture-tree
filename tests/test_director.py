@@ -40,13 +40,11 @@ def circle(director: Director, seconds: float, turns_per_second: float = 1.0) ->
 
 
 def decorate(director: Director) -> None:
-    """Twirls until the tree is decorated, then snaps to light the star and waits for it."""
+    """Twirls until the tree is decorated and ready for the gifts."""
     circle(director, 12.0)
+    run(director, 1.0)
 
     assert director.decorated
-
-    director.update(DT, Controls(snap=True))
-    run(director, 2.0)
 
 
 def test_nothing_happens_without_gestures(fresh):
@@ -319,40 +317,72 @@ def test_autoplay_runs_the_whole_show(director):
 
 def test_twirling_decorates_the_tree_but_never_lights_the_star(director):
     circle(director, 20.0, turns_per_second=2.0)
-    run(director, 2.0)
-
-    assert director.stage == Stage.BUILD
-    assert director.story == pytest.approx(tl.DECORATED)
-    assert director.story < tl.STAR
-    assert director.decorated
-
-
-def test_a_snap_lights_the_star_at_a_natural_pace(director):
-    circle(director, 12.0)
-    director.update(DT, Controls(snap=True))
-    run(director, 0.5)
-
-    assert tl.STAR < director.story < tl.BUILT
-
-    run(director, 1.5)
 
     assert director.stage == Stage.GIFTS
-    assert "gifts" in director.events
+    assert director.star_age is None
 
 
-def test_a_snap_before_the_tree_is_decorated_does_nothing(director):
-    circle(director, 1.0)
-    target = director.target
-    director.update(DT, Controls(snap=True))
-
-    assert director.target == target
-
+def test_a_touch_lights_the_star_once_the_tree_is_decorated(director):
     circle(director, 12.0)
+    director.update(DT, Controls(touch=True))
+    run(director, 1.0)
 
-    assert director.story == pytest.approx(tl.DECORATED)
+    assert director.star_age == pytest.approx(1.0, abs=2 * DT)
+    assert "star" in director.events
 
 
-def test_moving_both_hands_tilts_the_view_within_limits(fresh):
+def test_a_touch_before_the_tree_is_decorated_does_nothing(director):
+    circle(director, 1.0)
+    director.update(DT, Controls(touch=True))
+
+    assert director.star_age is None
+
+
+def test_the_gifts_can_drop_before_the_star(director):
+    decorate(director)
+    director.update(DT, Controls(drop=True))
+    run(director, 4.0)
+
+    assert director.stage == Stage.FINALE
+    assert director.star_age is None
+
+    director.update(DT, Controls(touch=True))
+
+    assert director.star_age is not None
+
+
+def test_the_star_lights_by_itself_when_the_show_plays_alone(fresh):
+    fresh.play()
+    run(fresh, tl.STAR + 0.5)
+
+    assert fresh.star_age == pytest.approx(0.5, abs=0.05)
+
+
+def test_a_twirl_spins_the_tree_from_above_and_below_the_way_it_looks(director):
+    decorate(director)
+
+    for pitch in (Director.PITCH_MAX, Director.PITCH_MIN):
+        director.tilt_by(pitch - director.pitch_target)
+        run(director, 1.0)
+        circle(director, 1.5, turns_per_second=2.0)
+        expected = 1.0 if pitch > 0 else -1.0
+
+        assert director.yaw_velocity * expected > 2.0
+        assert director.pitch == pytest.approx(pitch, abs=1e-3)
+
+        run(director, 12.0)
+
+
+def test_the_view_stays_where_it_was_left(director):
+    director.tilt_by(Director.PITCH_MIN - Director.PITCH)
+    run(director, 1.0)
+    circle(director, 3.0)
+    run(director, 5.0)
+
+    assert director.pitch == pytest.approx(Director.PITCH_MIN, abs=1e-3)
+
+
+def test_tilting_the_view_stays_within_limits(fresh):
     fresh.update(DT, Controls(tilt=0.1))
     run(fresh, 1.0)
 

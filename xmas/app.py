@@ -138,7 +138,7 @@ class App:
         zoom = 1.0
         tilt = 0.0
         drop = False
-        snap = False
+        touch = False
         release = None
 
         for sample in self.tracker.drain():
@@ -146,7 +146,7 @@ class App:
             self.gesture = self.recognizer.update(sample.time, sample.hands)
             zoom *= self.gesture.zoom
             tilt += self.gesture.tilt
-            snap = snap or self.gesture.snap
+            touch = touch or self.gesture.touch
             drop = drop or self.gesture.drop
             release = release or self.gesture.release
 
@@ -163,7 +163,7 @@ class App:
         controls.zoom = zoom
         controls.drop = drop
         controls.release = release
-        controls.snap = snap
+        controls.touch = touch
         controls.tilt = tilt
 
         return controls
@@ -175,7 +175,7 @@ class App:
         screen.blit(self.sky, (0, 0))
         self.stars.draw(screen, clock, min(1.0, clock / 1.5))
         self.renderer.draw(screen, t, clock, self.yaw, self.pitch)
-        self.renderer.draw_star(screen, t, clock, self.yaw, self.pitch)
+        self.renderer.draw_star(screen, self.director.star_age, clock, self.yaw, self.pitch)
         self.renderer.draw_seed(screen, t, clock, self.yaw, self.pitch, self.director.seed_x)
         self.title.draw(screen, self.renderer.atlas, t, clock)
 

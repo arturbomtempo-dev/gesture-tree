@@ -1,5 +1,5 @@
-"""Turns hand landmarks into gestures: opening the hand, twirling the index finger, snapping the
-fingers, pointing or moving the finger down, spreading both open hands apart or together, and
+"""Turns hand landmarks into gestures: opening the hand, twirling the index finger, touching the
+thumb with the middle finger, pointing or moving the finger down, spreading both open hands apart or together, and
 moving a closed hand up or down.
 
 Landmarks follow the MediaPipe hand model (21 points per hand, normalized to the camera frame,
@@ -19,13 +19,14 @@ Opening the hand is a single moment: the hand turns open (or shows up open) and 
 for a breath. It fires once and fires again only after the hand closed in between, so a hand
 that simply stays open, or waves, never repeats it.
 
-A snap is the stretched middle finger pressed on the thumb that suddenly slips off it and
-lands on the palm: the two fingertips part fast while the middle fingertip falls towards the
-wrist. In a fist the thumb also rests on the middle finger, but the finger is curled, so it
-never arms a snap; opening the pinch straightens the finger, and closing it slowly is too slow.
+Touching the tip of the thumb with the tip of the middle finger, the other fingers up, is a
+single moment too: it fires once the fingertips have met for a breath, and again only after
+they parted. The other fingers up are what tell it apart from pointing or a fist, where the
+thumb also rests on the middle finger.
 
 Moving a closed hand up or down tilts the view, as if grabbing the scene, at the pace of the
-hand once it has clearly moved; a closed hand never drops the gifts.
+hand once it has clearly moved. Opening or pointing the hand lets go of it at once, so the hand
+can come back without undoing the view, and a closed hand never drops the gifts.
 
 A downward movement is judged as a whole, from the moment the finger leaves rest until it
 stops (or blurs out of the frame): only a short, straight movement drops the gifts.
@@ -73,7 +74,7 @@ class Gesture:
     pointing_down: bool = False
     drop: bool = False
     release: tuple[float, float] | None = None
-    snap: bool = False
+    touch: bool = False
     zoom: float = 1.0
     zooming: bool = False
     tilt: float = 0.0
@@ -114,6 +115,16 @@ class OneEuroFilter:
         return self.value
 
 
+def finger_extended(points: np.ndarray, mcp: int, pip: int, tip: int) -> bool:
+    """Whether a finger is straightened out: its tip well beyond its middle joint and knuckle."""
+    wrist = points[WRIST]
+
+    def reach(i: int) -> float:
+        return float(np.linalg.norm(points[i] - wrist))
+
+    return reach(tip) > 1.15 * reach(pip) and reach(tip) > 1.25 * reach(mcp)
+
+
 def classify(points: np.ndarray) -> Pose:
     wrist = points[WRIST]
 
@@ -121,7 +132,7 @@ def classify(points: np.ndarray) -> Pose:
         return float(np.linalg.norm(points[i] - wrist))
 
     def extended(mcp: int, pip: int, tip: int) -> bool:
-        return reach(tip) > 1.15 * reach(pip) and reach(tip) > 1.25 * reach(mcp)
+        return finger_extended(points, mcp, pip, tip)
 
     mcp, pip, tip = INDEX
     direction = points[tip] - points[mcp]
@@ -341,7 +352,7 @@ class HandState:
     drop: bool = False
     open: bool = False
     release: bool = False
-    snap: bool = False
+    touch: bool = False
     pointing: bool = False
     tilt: float = 0.0
     tilting: bool = False
@@ -400,16 +411,13 @@ class HandRecognizer:
     POINT_DOWN_HOLD = 0.15
     POINT_DOWN_RELEASE = 0.2
 
-    SNAP_PINCH = 0.3
-    SNAP_REACH = 1.15
-    SNAP_HOLD = 0.15
-    SNAP_PART = 0.6
-    SNAP_CURL = 0.8
-    SNAP_WINDOW = 0.12
-    SNAP_COOLDOWN = 0.8
+    TOUCH_GAP = 0.35
+    TOUCH_PART = 0.55
+    TOUCH_HOLD = 0.1
 
     GRAB_GATE = 0.55
     GRAB_KEEP = 0.3
+    GRAB_GAP = 0.12
     TILT_DEADZONE = 0.06
     TILT_SMOOTHING = 0.5
     TILT_GRACE = 0.4
@@ -459,11 +467,9 @@ class HandRecognizer:
         self.tilt_level = 0.0
         self.tilting = False
         self.last_tilt = -math.inf
-        self.pinch_frames = 0
-        self.pinch_since = -math.inf
-        self.pinch_last = -math.inf
-        self.pinch_reach = 0.0
-        self.last_snap = -math.inf
+        self.touch_since: float | None = None
+        self.touched = False
+        self.last_fist = -math.inf
 
     @property
     def present(self) -> bool:
@@ -517,7 +523,7 @@ class HandRecognizer:
         self.moving = self._moving(time)
         self._follow(time, dt, rate, self.moving)
         palm = palm_center(points)
-        tilt = self._tilt(time, float(palm[1]))
+        tilt = self._tilt(time, float(palm[1]), pose)
         drop = self._strokes(time, tip) and not self._grabbing(time)
         self._remember(self.palms, time, palm, self.RELEASE_WINDOW)
 
@@ -533,7 +539,7 @@ class HandRecognizer:
             drop=drop,
             open=self.open_score >= self.OPEN_GATE,
             release=self._release(),
-            snap=self._snap(time, points),
+            touch=self._touch(time, points),
             pointing=self.point_score >= self.POINT_GATE,
             tilt=tilt,
             tilting=self.tilting,
@@ -543,12 +549,19 @@ class HandRecognizer:
         """Whether the hand is closed now or tilted the view a moment ago."""
         return self.fist_score >= self.GRAB_KEEP or time - self.last_tilt <= self.TILT_GRACE
 
-    def _tilt(self, time: float, level: float) -> float:
+    def _tilt(self, time: float, level: float, pose: Pose) -> float:
         """How far the closed hand moved down (positive) or up since the last update, in frame
-        heights, once it has clearly moved. Opening the hand lets go of the view."""
-        gate = self.GRAB_KEEP if self.tilting else self.GRAB_GATE
+        heights, once it has clearly moved. Opening or pointing the hand lets go of the view at
+        once; a blurred frame or two of a moving fist does not."""
+        if pose == Pose.FIST:
+            self.last_fist = time
 
-        if self.fist_score < gate or self.circling:
+        if self.tilting:
+            holding = pose in (Pose.FIST, Pose.NONE) and time - self.last_fist <= self.GRAB_GAP
+        else:
+            holding = self.fist_score >= self.GRAB_GATE and pose == Pose.FIST
+
+        if not holding or self.circling:
             self.tilt_from, self.tilting = None, False
             return 0.0
 
@@ -568,35 +581,26 @@ class HandRecognizer:
 
         return self.tilt_level - previous
 
-    def _snap(self, time: float, points: np.ndarray) -> bool:
-        """Whether the middle finger has just slipped off the thumb onto the palm, after resting
-        on it for a moment, as when getting ready to snap."""
+    def _touch(self, time: float, points: np.ndarray) -> bool:
+        """Whether the middle fingertip has just rested on the thumb tip for a breath, with the
+        index and at least one more finger up: once per touch."""
         size = max(self.hand_size or 0.0, 1e-3)
         gap = float(np.linalg.norm(points[THUMB_TIP] - points[MIDDLE_TIP])) / size
-        reach = float(np.linalg.norm(points[MIDDLE_TIP] - points[WRIST])) / size
+        up = finger_extended(points, *INDEX) and any(finger_extended(points, *f) for f in OTHER_FINGERS[1:])
 
-        if gap <= self.SNAP_PINCH and reach >= self.SNAP_REACH:
-            self.pinch_since = time if self.pinch_frames == 0 else self.pinch_since
-            self.pinch_frames += 1
-            self.pinch_last = time
-            self.pinch_reach = reach
+        if gap > self.TOUCH_PART:
+            self.touch_since, self.touched = None, False
+
+        if gap > self.TOUCH_GAP or not up or self.touched or self.circling:
             return False
 
-        if time - self.pinch_last > self.SNAP_WINDOW:
-            self.pinch_frames = 0
+        if self.touch_since is None:
+            self.touch_since = time
+
+        if time - self.touch_since < self.TOUCH_HOLD:
             return False
 
-        held = self.pinch_last - self.pinch_since >= self.SNAP_HOLD
-
-        if not held or gap < self.SNAP_PART or reach > self.SNAP_CURL * self.pinch_reach:
-            return False
-
-        self.pinch_frames = 0
-
-        if self.circling or time - self.last_snap < self.SNAP_COOLDOWN:
-            return False
-
-        self.last_snap = time
+        self.touched = True
 
         return True
 
@@ -645,7 +649,8 @@ class HandRecognizer:
         self.pointing_down = False
         self.palms.clear()
         self.armed = True
-        self.pinch_frames = 0
+        self.touch_since = None
+        self.touched = False
         self.fist_score = 0.0
         self.tilt_from = None
         self.tilting = False
@@ -915,7 +920,7 @@ class GestureRecognizer:
             pointing_down=any(s.pointing_down for s in states),
             drop=any(s.drop for s in states),
             release=release,
-            snap=any(s.snap for s in states),
+            touch=any(s.touch for s in states),
             zoom=zoom,
             zooming=self.zooming,
             tilt=tilt,

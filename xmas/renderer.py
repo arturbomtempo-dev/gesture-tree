@@ -375,10 +375,9 @@ class Renderer:
 
             self.glow.draw(screen, sx[0], sy[0], rx, rx * 0.22, (0.25, 0.75, 0.6))
 
-    def draw_star(self, screen: pygame.Surface, t: float, clock: float, yaw: float, pitch: float) -> None:
-        age = t - tl.STAR
-
-        if age < 0:
+    def draw_star(self, screen: pygame.Surface, age: float | None, clock: float, yaw: float, pitch: float) -> None:
+        """The star on top, ``age`` seconds after it was lit (None while it is not)."""
+        if age is None or age < 0:
             return
 
         v = self.view
