@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xmas"
+version = "2026.12.25"
+description = "A 3D Christmas tree made of characters that builds itself from the bottom up in a window."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pygame-ce>=2.5", "numpy>=1.26"]
+license = { text = "MIT" }
+authors = [{ name = "Artur Bomtempo" }]
+keywords = ["christmas", "ascii-art", "3d", "animation", "pygame"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Artistic Software",
+]
+
+[project.urls]
+Homepage = "https://arturbomtempo.dev"
+
+[project.scripts]
+xmas = "xmas.app:main"
+
+[tool.setuptools]
+packages = ["xmas"]
