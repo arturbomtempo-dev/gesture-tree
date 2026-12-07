@@ -317,7 +317,7 @@ class Hud:
             Step(
                 "circle",
                 "Draw circles",
-                "Circle your index finger in the air to build the tree",
+                "Twirl your index finger in small circles to build the tree",
                 "done" if built else "active",
                 None if built else director.build_progress,
             ),
@@ -366,7 +366,7 @@ class Hud:
         if self.gesture is None or not self.gesture.hand:
             return "Show one hand to the camera", AMBER
 
-        return "Hand detected: draw a circle in the air to begin", ACCENT
+        return "Hand detected: twirl your index finger to begin", ACCENT
 
     def _draw_step(self, surf, step: Step, x: int, y: int, width: int, clock: float, large: bool) -> int:
         u = self.u

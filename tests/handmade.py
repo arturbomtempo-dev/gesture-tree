@@ -1,6 +1,7 @@
 """Synthetic MediaPipe hands, so gestures can be tested without a camera.
 
-A ``Script`` records what a hand does over time (rest, stroke, circle, leave the frame) and
+A ``Script`` records what a hand does over time (rest, stroke, circle, twirl the index finger,
+leave the frame) and
 can add the noise of a real tracker: landmark jitter, pose flicker and dropped frames.
 """
 
@@ -14,8 +15,18 @@ ASPECT = 4 / 3
 FPS = 30
 
 
-def hand(tip: tuple[float, float], direction: tuple[float, float] = (0.0, -1.0), pose: str = "point") -> np.ndarray:
-    """21 landmarks in normalized image coordinates, index fingertip at ``tip``."""
+def hand(
+    tip: tuple[float, float],
+    direction: tuple[float, float] = (0.0, -1.0),
+    pose: str = "point",
+    scale: float = 1.0,
+    bend: tuple[float, float] = (0.0, 0.0),
+) -> np.ndarray:
+    """21 landmarks in normalized image coordinates, index fingertip at ``tip``.
+
+    ``scale`` shrinks the hand as if it were farther from the camera and ``bend`` moves the
+    index fingertip (and its joints, less and less) by that offset in frame height units.
+    """
     d = np.array(direction, float)
     d /= np.linalg.norm(d)
     n = np.array([-d[1], d[0]])
@@ -39,6 +50,12 @@ def hand(tip: tuple[float, float], direction: tuple[float, float] = (0.0, -1.0),
             chain = [base, base + d * 0.04, base + d * 0.02, base - d * 0.01]
 
         points[mcp : mcp + 4] = chain
+
+    points = tip_units + (points - tip_units) * scale
+    offset = np.array(bend, float)
+
+    for joint, share in ((6, 0.25), (7, 0.6), (8, 1.0)):
+        points[joint] += offset * share
 
     out = np.zeros((21, 3), np.float32)
     out[:, 0] = points[:, 0] / ASPECT
@@ -85,13 +102,44 @@ class Script:
         clockwise: bool = True,
         center: tuple[float, float] = (0.5, 0.5),
         poses: tuple[str, ...] = ("point",),
+        wobble: float = 0.0,
+        squash: float = 1.0,
     ) -> Script:
+        """A circle drawn with the hand. ``wobble`` varies the speed along the way like a real
+        person does and ``squash`` flattens it into an ellipse."""
         sign = 1 if clockwise else -1
+        w = math.tau * turns_per_second
 
         for i, t in self._frames(seconds):
-            a = sign * math.tau * turns_per_second * (i / FPS)
-            tip = (center[0] + radius * math.cos(a) / ASPECT, center[1] + radius * math.sin(a))
+            s = i / FPS
+            a = sign * (w * s + wobble * math.sin(w * s))
+            tip = (center[0] + radius * math.cos(a) / ASPECT, center[1] + squash * radius * math.sin(a))
             self.samples.append((t, hand(tip, pose=poses[(i // 3) % len(poses)])))
+
+        return self
+
+    def twirl(
+        self,
+        seconds: float,
+        turns_per_second: float = 2.0,
+        radius: float = 0.025,
+        clockwise: bool = True,
+        at: tuple[float, float] = (0.5, 0.45),
+        drift: tuple[float, float] = (0.0, 0.0),
+        scale: float = 1.0,
+        wobble: float = 0.0,
+    ) -> Script:
+        """The index finger draws a small circle around its knuckle while the hand barely moves."""
+        sign = 1 if clockwise else -1
+        w = math.tau * turns_per_second
+
+        for i, t in self._frames(seconds):
+            s = i / FPS
+            a = sign * (w * s + wobble * math.sin(w * s))
+            bend = (radius * scale * math.cos(a), radius * scale * math.sin(a))
+            tip = (at[0] + drift[0] * s + bend[0] / ASPECT, at[1] + drift[1] * s + bend[1])
+            base = (tip[0] - bend[0] / ASPECT, tip[1] - bend[1])
+            self.samples.append((t, hand(base, scale=scale, bend=bend)))
 
         return self
 

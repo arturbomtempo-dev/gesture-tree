@@ -36,9 +36,9 @@ class Controls:
 
 
 class Director:
-    BUILD_TURNS = 3.5
-    BUILD_RATE = 4.0
-    MAX_LEAD = 2.0
+    BUILD_TURNS = 3.0
+    BUILD_RATE = 6.0
+    MAX_LEAD = 3.0
     ZOOM_STEP = 0.2
     ZOOM_MIN, ZOOM_MAX = 0.6, 1.6
     BASE_SPIN = 0.32

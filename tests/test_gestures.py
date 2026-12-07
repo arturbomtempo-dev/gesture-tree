@@ -103,6 +103,85 @@ def test_circles_are_never_mistaken_for_swipes_or_drops(turns, radius):
         assert abs(sum(f.spin for f in frames)) > 0.8 * math.tau * turns * 3.0
 
 
+@pytest.mark.parametrize("turns", [1.0, 2.0, 3.0])
+@pytest.mark.parametrize("scale", [1.0, 0.6])
+def test_small_finger_twirls_build_like_big_circles(turns, scale):
+    for seed, clockwise in enumerate((True, False, True)):
+        script = (
+            Script()
+            .still((0.5, 0.45), 0.3, scale=scale)
+            .twirl(3.0, turns, 0.025, clockwise, scale=scale, wobble=0.3)
+            .still((0.5, 0.45), 0.6, scale=scale)
+        )
+        frames = run(script.real(jitter=0.003 * scale, dropout=8, seed=seed))
+        spin = sum(f.spin for f in frames)
+
+        assert abs(spin) > 0.75 * math.tau * turns * 3.0
+        assert (spin > 0) == clockwise
+        assert swipes(frames) == []
+        assert drops(frames) == 0
+
+
+def test_twirls_work_while_the_hand_drifts():
+    script = Script().twirl(3.0, 2.0, 0.025, drift=(0.05, 0.02), wobble=0.3)
+    frames = run(script.real(jitter=0.003, dropout=8))
+
+    assert sum(f.spin for f in frames) > 0.75 * math.tau * 6.0
+    assert swipes(frames) == []
+
+
+@pytest.mark.parametrize("wobble, squash", [(0.4, 0.7), (0.6, 0.5)])
+def test_uneven_human_circles_keep_building_without_zooming(wobble, squash):
+    for seed, clockwise in enumerate((True, False, True, False)):
+        script = (
+            Script()
+            .still(Script.circle_start(0.1), 0.4)
+            .circle(3.0, 1.0, 0.1, clockwise, wobble=wobble, squash=squash, poses=("point", "open"))
+            .still((0.5, 0.5), 0.6)
+        )
+        frames = run(script.real(jitter=0.005, dropout=8, seed=seed))
+
+        assert abs(sum(f.spin for f in frames)) > 0.75 * math.tau * 3.0
+        assert swipes(frames) == []
+        assert drops(frames) == 0
+
+
+def test_a_tracking_glitch_does_not_stall_the_circle():
+    samples = Script().twirl(3.0, 1.5, 0.025).real(jitter=0.003)
+    t, landmarks = samples[40]
+    glitch = landmarks.copy()
+    glitch[:, :2] += 0.2
+    samples[40] = (t, glitch)
+    frames = run(samples)
+
+    assert sum(f.spin for f in frames[40:]) > 0.75 * math.tau * 1.5 * (3.0 - 40 / 30)
+
+
+def test_a_sideways_flick_while_circling_is_not_a_zoom():
+    script = (
+        Script()
+        .still(Script.circle_start(0.12), 0.4)
+        .circle(2.0, 1.0, 0.12)
+        .stroke(Script.circle_start(0.12), (0.4, 0.5), 0.2)
+        .still((0.4, 0.5), 0.5)
+    )
+
+    assert swipes(run(script.real())) == []
+
+
+def test_swipes_work_again_soon_after_circling():
+    script = (
+        Script()
+        .still(Script.circle_start(0.12), 0.4)
+        .circle(2.0, 1.0, 0.12)
+        .still(Script.circle_start(0.12), 0.8)
+        .stroke(Script.circle_start(0.12), (0.25, 0.52), 0.3)
+        .still((0.25, 0.52), 0.5)
+    )
+
+    assert swipes(run(script.real())) == [-1]
+
+
 @pytest.mark.parametrize("seed", range(8))
 def test_strokes_work_with_a_noisy_tracker(seed):
     right = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.7, 0.52), 0.3).still((0.7, 0.52), 0.5)
