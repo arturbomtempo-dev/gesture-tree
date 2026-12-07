@@ -138,12 +138,14 @@ class App:
 
         zoom = 1.0
         drop = False
+        release = None
 
         for sample in self.tracker.drain():
             self.recognizer.aspect = self.tracker.aspect
             self.gesture = self.recognizer.update(sample.time, sample.hands)
             zoom *= self.gesture.zoom
             drop = drop or self.gesture.drop
+            release = release or self.gesture.release
 
             if self.hud is not None:
                 self.hud.observe(self.gesture, sample.frame, self.clock, self.director.stage)
@@ -157,6 +159,7 @@ class App:
 
         controls.zoom = zoom
         controls.drop = drop
+        controls.release = release
 
         return controls
 
@@ -168,6 +171,7 @@ class App:
         self.stars.draw(screen, clock, min(1.0, clock / 1.5))
         self.renderer.draw(screen, t, clock, self.yaw, self.pitch)
         self.renderer.draw_star(screen, t, clock, self.yaw, self.pitch)
+        self.renderer.draw_seed(screen, t, clock, self.yaw, self.pitch, self.director.seed_x)
         self.title.draw(screen, self.renderer.atlas, t, clock)
 
         if self.hud is not None:

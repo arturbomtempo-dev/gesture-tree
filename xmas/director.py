@@ -1,5 +1,6 @@
-"""Drives the show from the user's hands: twirling the index finger builds the tree, moving or
-pointing it down drops the gifts, stretching both open hands apart or together zooms, and, once
+"""Drives the show from the user's hands: opening the hand lets a drop of light fall and plant
+the base of the tree, twirling the index finger builds the rest, moving or pointing it down
+drops the gifts, stretching both open hands apart or together zooms, and, once
 the tree is finished, twirling spins it like a flywheel that keeps some momentum after the hand
 stops.
 
@@ -40,6 +41,7 @@ class Controls:
     pointing_down: bool = False
     zoom: float = 1.0
     drop: bool = False
+    release: tuple[float, float] | None = None
 
 
 class Director:
@@ -71,6 +73,7 @@ class Director:
         self.base_spin = self.BASE_SPIN
         self.yaw_velocity = self.BASE_SPIN
         self.heading = 1.0
+        self.seed_x = 0.5
         self.against = 0.0
         self.events: list[str] = []
 
@@ -106,7 +109,8 @@ class Director:
 
         self._advance_target(dt, stage, controls)
 
-        rate = self.BUILD_RATE if stage in (Stage.INTRO, Stage.BUILD) and not self.autoplay else 1.0
+        building = stage in (Stage.INTRO, Stage.BUILD) and self.story >= tl.PLANTED
+        rate = self.BUILD_RATE if building and not self.autoplay else 1.0
         self.story += min(max(0.0, self.target - self.story), dt * rate)
 
         if self.stage != stage:
@@ -124,8 +128,14 @@ class Director:
             self.target = math.inf
             return
 
-        if stage in (Stage.INTRO, Stage.BUILD):
-            if controls.circling:
+        if stage == Stage.INTRO:
+            if controls.release is not None:
+                self.seed_x = controls.release[0]
+                self.target = tl.PLANTED
+            return
+
+        if stage == Stage.BUILD:
+            if controls.circling and self.story >= tl.PLANTED:
                 gain = min(abs(controls.omega), self.BUILD_OMEGA) * dt * tl.BUILT / (self.BUILD_TURNS * math.tau)
                 self.target = min(tl.BUILT, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
             return

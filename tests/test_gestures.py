@@ -354,3 +354,53 @@ def test_two_open_hands_held_still_do_not_zoom():
 
     assert zoom(frames) == 1.0
     assert not any(f.zooming for f in frames)
+
+
+def releases(frames) -> list[float]:
+    return [f.time for f in frames if f.release is not None]
+
+
+def test_opening_the_hand_releases_once_where_the_palm_is():
+    script = Script().still((0.3, 0.5), 0.6, pose="fist").still((0.3, 0.5), 1.5, pose="open")
+    frames = run(script.real())
+    times = releases(frames)
+
+    assert len(times) == 1
+    assert 0.6 < times[0] < 0.6 + 0.45
+
+    x, y = next(f.release for f in frames if f.release is not None)
+
+    assert abs(x - 0.3) < 0.08
+    assert 0.5 < y < 0.8
+
+
+def test_a_hand_that_shows_up_open_releases_too():
+    frames = run(Script().lost(0.3).still((0.6, 0.5), 1.5, pose="open").real())
+
+    assert len(releases(frames)) == 1
+
+
+def test_closing_and_opening_again_releases_again():
+    script = (
+        Script()
+        .still((0.5, 0.5), 1.0, pose="open")
+        .still((0.5, 0.5), 0.8, pose="fist")
+        .still((0.5, 0.5), 1.0, pose="open")
+    )
+
+    assert len(releases(run(script.real()))) == 2
+
+
+def test_waving_an_open_hand_does_not_release():
+    script = Script().lost(0.2)
+
+    for _ in range(4):
+        script.stroke((0.3, 0.5), (0.7, 0.5), 0.25, pose="open").stroke((0.7, 0.5), (0.3, 0.5), 0.25, pose="open")
+
+    assert releases(run(script.real())) == []
+
+
+def test_twirling_and_pointing_do_not_release():
+    frames = run(Script().still((0.5, 0.45), 0.5).twirl(3.0).real())
+
+    assert releases(frames) == []

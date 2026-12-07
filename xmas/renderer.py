@@ -21,6 +21,7 @@ from .geometry import (
     FOLIAGE_H,
     FOLIAGE_Y0,
     GIFT,
+    GROUND_R,
     LIGHT,
     NEEDLE,
     ORNAMENT,
@@ -54,6 +55,12 @@ LIGHT_DIR /= np.linalg.norm(LIGHT_DIR)
 HALF_VEC = LIGHT_DIR + np.array([0, 0, -1], np.float32)
 HALF_VEC /= np.linalg.norm(HALF_VEC)
 FLASH = np.array([0.65, 1.0, 0.85], np.float32)
+SEED_COLOR = np.array([1.0, 0.86, 0.55], np.float32)
+RIPPLE_COLOR = np.array([0.55, 0.95, 0.85], np.float32)
+SEED_HEIGHT = 1.05
+SEED_REACH = 0.9
+SPLASH = 1.4
+SPRAY = 14
 
 
 @dataclass
@@ -415,3 +422,99 @@ class Renderer:
         rgb = gold[None, :] * (1.25 - 0.5 * rel[:, None]) + (0.6 * (1 - rel) + flash)[:, None]
 
         self.atlas.draw(screen, color_keys(chars.astype(np.int32), rgb), cs[inside], rs[inside])
+
+    def draw_seed(
+        self, screen: pygame.Surface, t: float, clock: float, yaw: float, pitch: float, origin: float
+    ) -> None:
+        """The drop of light that plants the tree: it falls from above the open hand, leaving a
+        trail of bits, and splashes on the ground in rings that open the bed of snow."""
+        if t <= 0.0 or t > tl.SEED.end + SPLASH:
+            return
+
+        cam = self._camera(yaw, pitch)
+        start = (min(1.0, max(0.0, origin)) - 0.5) * 2.0 * SEED_REACH
+
+        if t <= tl.SEED.end:
+            self._draw_fall(screen, t, clock, cam, start)
+        else:
+            self._draw_splash(screen, t - tl.SEED.end, clock, cam)
+
+    def _seed_at(self, k: np.ndarray, start: float) -> np.ndarray:
+        x = start * (1.0 - k) ** 2
+        y = SEED_HEIGHT * (1.0 - k * k)
+
+        return np.stack([x, y, np.zeros_like(k)], axis=1)
+
+    def _draw_fall(self, screen: pygame.Surface, t: float, clock: float, cam, start: float) -> None:
+        v = self.view
+        k = t / tl.SEED.end
+        trail = np.clip(k - np.arange(1, 16) * 0.035, 0.0, None)
+        sx, sy, _ = self.project(self._seed_at(np.concatenate([[k], trail]), start), cam)
+        cols = (sx // v.cw).astype(np.int32)
+        rows = (sy // v.ch).astype(np.int32)
+        fade = np.linspace(1.0, 0.15, len(trail))
+        bits = BITS[(np.floor(clock * 24 + np.arange(len(trail)) * 3.7).astype(np.int32)) & 1]
+        rgb = RIPPLE_COLOR[None, :] * fade[:, None]
+        self.atlas.draw(screen, color_keys(bits, rgb), cols[1:], rows[1:])
+
+        x0, y0 = float(sx[0]), float(sy[0])
+        stretch = 1.0 + 1.6 * k
+        R = v.scale * 0.03
+
+        self.glow.draw(screen, x0, y0, R * 5, R * 5 * stretch, SEED_COLOR * 0.7)
+        self.glow.draw(screen, x0, y0, R * 1.6, R * 1.6 * stretch, (1.0, 1.0, 1.0))
+
+        c0, c1 = int((x0 - R) // v.cw), int((x0 + R) // v.cw) + 1
+        r0, r1 = int((y0 - R * 2.4 * stretch) // v.ch), int((y0 + R) // v.ch) + 1
+        cs, rs = np.meshgrid(np.arange(c0, c1 + 1), np.arange(r0, r1 + 1))
+        px = (cs + 0.5) * v.cw - x0
+        py = (rs + 0.5) * v.ch - y0
+        width = np.where(py > 0, R * np.sqrt(np.clip(1 - (py / R) ** 2, 0, 1)), R * (1 + py / (R * 2.4 * stretch)))
+        inside = (np.abs(px) <= np.maximum(width, v.cw * 0.5)) & (py <= R) & (py >= -R * 2.4 * stretch)
+
+        if inside.any():
+            rel = np.hypot(px, np.maximum(py, 0))[inside] / R
+            chars = np.select([rel < 0.45, rel < 0.8], [CI["@"], CI["O"]], CI["o"]).astype(np.int32)
+            rgb = SEED_COLOR[None, :] * (1.3 - 0.4 * rel[:, None]) + 0.25
+            self.atlas.draw(screen, color_keys(chars, rgb), cs[inside], rs[inside])
+
+    def _draw_splash(self, screen: pygame.Surface, age: float, clock: float, cam) -> None:
+        v = self.view
+        ground = self.project(np.zeros((1, 3)), cam)
+        flash = max(0.0, 1.0 - age / 0.45) ** 2
+
+        if flash > 0:
+            r = v.scale * (0.12 + 0.25 * age)
+            self.glow.draw(screen, float(ground[0][0]), float(ground[1][0]), r * 2.2, r * 0.7, SEED_COLOR * flash)
+
+        snow = tl.SNOWBED.progress(tl.SEED.end + age)
+        rings = (
+            (GROUND_R * 1.04 * snow, (1.0 - snow) ** 0.6, CI["o"]),
+            (GROUND_R * 1.25 * tl.ease_out_back(age / 0.7, 1.2), max(0.0, 1.0 - age / 0.8), CI["*"]),
+        )
+
+        for radius, strength, char in rings:
+            if radius <= 0.01 or strength <= 0.02:
+                continue
+
+            a = np.linspace(0.0, math.tau, max(24, int(radius * 220)), endpoint=False) + clock * 0.4
+            ring = np.stack([radius * np.cos(a), np.full_like(a, 0.012), radius * np.sin(a)], axis=1)
+            self._draw_points(screen, ring, cam, np.full(len(a), char, np.int32), RIPPLE_COLOR * strength * 1.2)
+
+        if age < 0.6:
+            i = np.arange(SPRAY)
+            angle = i / SPRAY * math.tau + np.sin(i * 12.9898) * 0.4
+            reach = (0.10 + 0.08 * np.mod(i * 0.618, 1.0)) * age / 0.6
+            lift = (0.9 + 0.5 * np.mod(i * 0.414, 1.0)) * age - 4.0 * age * age
+            spray = np.stack([reach * np.cos(angle), np.maximum(lift, 0.0), reach * np.sin(angle)], axis=1)
+            chars = np.where(lift > 0.03, CI[":"], CI["."]).astype(np.int32)
+            self._draw_points(screen, spray, cam, chars, SEED_COLOR * (1.0 - age / 0.6) * 1.2)
+
+    def _draw_points(self, screen: pygame.Surface, points: np.ndarray, cam, chars: np.ndarray, color) -> None:
+        v = self.view
+        sx, sy, _ = self.project(points, cam)
+        cols = (sx // v.cw).astype(np.int32)
+        rows = (sy // v.ch).astype(np.int32)
+        keep = (cols >= 0) & (cols < v.cols) & (rows >= 0) & (rows < v.rows)
+        rgb = np.broadcast_to(np.asarray(color, np.float32), (int(keep.sum()), 3))
+        self.atlas.draw(screen, color_keys(chars[keep], rgb), cols[keep], rows[keep])

@@ -13,8 +13,19 @@ GIFT_BIRTHS = tl.GIFTS.start + np.arange(7) * 0.34
 
 
 @pytest.fixture
-def director() -> Director:
+def fresh() -> Director:
     return Director(GIFT_BIRTHS)
+
+
+@pytest.fixture
+def director(fresh: Director) -> Director:
+    """A show whose base is already planted, waiting for the twirl."""
+    fresh.update(DT, Controls(release=(0.5, 0.5)))
+    run(fresh, tl.PLANTED + 0.5)
+
+    assert fresh.story == pytest.approx(tl.PLANTED)
+
+    return fresh
 
 
 def run(director: Director, seconds: float, **controls) -> None:
@@ -28,11 +39,50 @@ def circle(director: Director, seconds: float, turns_per_second: float = 1.0) ->
     run(director, seconds, omega=omega, circling=abs(omega) > 1.2)
 
 
-def test_nothing_happens_without_gestures(director):
-    run(director, 5.0)
+def test_nothing_happens_without_gestures(fresh):
+    run(fresh, 5.0)
 
-    assert director.stage == Stage.INTRO
-    assert director.story == 0
+    assert fresh.stage == Stage.INTRO
+    assert fresh.story == 0
+
+
+def test_twirling_alone_does_not_start_the_tree(fresh):
+    circle(fresh, 3.0)
+
+    assert fresh.stage == Stage.INTRO
+    assert fresh.story == 0
+
+
+def test_opening_the_hand_plants_the_base_at_a_natural_pace(fresh):
+    fresh.update(DT, Controls(release=(0.2, 0.4)))
+
+    assert fresh.stage == Stage.BUILD
+    assert fresh.seed_x == 0.2
+    assert "build" in fresh.events
+
+    run(fresh, tl.SEED.end)
+
+    assert fresh.story == pytest.approx(tl.SEED.end + DT, abs=2 * DT)
+
+    run(fresh, 5.0)
+
+    assert fresh.story == pytest.approx(tl.PLANTED)
+
+
+def test_twirling_waits_for_the_base_to_be_planted(fresh):
+    fresh.update(DT, Controls(release=(0.5, 0.5)))
+    circle(fresh, 1.0)
+
+    assert fresh.target == tl.PLANTED
+    assert fresh.story == pytest.approx(1.0 + DT, abs=2 * DT)
+
+
+def test_opening_the_hand_again_later_changes_nothing(director):
+    circle(director, 1.0)
+    target, seed = director.target, director.seed_x
+    director.update(DT, Controls(release=(0.9, 0.5)))
+
+    assert (director.target, director.seed_x) == (target, seed)
 
 
 def test_circling_builds_the_tree_and_stops_at_the_gifts(director):
@@ -161,10 +211,10 @@ def test_the_twirl_sets_which_way_the_tree_idles_while_building(director):
 
 
 def test_building_takes_several_twirls_however_fast(director):
-    circle(director, 2.0, turns_per_second=4.0)
+    circle(director, 1.0, turns_per_second=4.0)
 
     assert director.stage == Stage.BUILD
-    assert director.build_progress < 0.75
+    assert director.story - tl.PLANTED < 0.5 * (tl.BUILT - tl.PLANTED)
 
 
 def finish(director: Director) -> None:

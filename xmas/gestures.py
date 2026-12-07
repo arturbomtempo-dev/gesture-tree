@@ -1,5 +1,5 @@
-"""Turns hand landmarks into gestures: twirling the index finger, pointing or moving it down,
-and spreading both open hands apart or together.
+"""Turns hand landmarks into gestures: opening the hand, twirling the index finger, pointing or
+moving it down, and spreading both open hands apart or together.
 
 Landmarks follow the MediaPipe hand model (21 points per hand, normalized to the camera frame,
 already mirrored like a selfie). Internally every distance is measured in units of the frame
@@ -13,6 +13,10 @@ the lens half of the time, so the camera sees flat, uneven loops. Rotation is th
 measured around the center of the fingertip's own recent motion, after stretching that motion
 back into a round shape. Loops of any shape count, while straight moves, waves and a resting
 hand do not, and only a hand that points its index finger can twirl.
+
+Opening the hand is a single moment: the hand turns open (or shows up open) and holds still
+for a breath. It fires once and fires again only after the hand closed in between, so a hand
+that simply stays open, or waves, never repeats it.
 
 A downward movement is judged as a whole, from the moment the finger leaves rest until it
 stops (or blurs out of the frame): only a short, straight movement drops the gifts.
@@ -57,6 +61,7 @@ class Gesture:
     circling: bool = False
     pointing_down: bool = False
     drop: bool = False
+    release: tuple[float, float] | None = None
     zoom: float = 1.0
     zooming: bool = False
     hands: tuple[np.ndarray, ...] = ()
@@ -286,6 +291,7 @@ class HandState:
     pointing_down: bool = False
     drop: bool = False
     open: bool = False
+    release: bool = False
 
 
 class HandRecognizer:
@@ -340,6 +346,11 @@ class HandRecognizer:
     POINT_DOWN_HOLD = 0.15
     POINT_DOWN_RELEASE = 0.2
 
+    RELEASE_GATE = 0.65
+    RELEASE_REARM = 0.2
+    RELEASE_STILL = 1.5
+    RELEASE_WINDOW = 0.2
+
     def __init__(self, aspect: float = 4 / 3) -> None:
         self.aspect = aspect
         self.filter = OneEuroFilter()
@@ -373,6 +384,8 @@ class HandRecognizer:
         self.down_score = 0.0
         self.pointing_down = False
         self.last_drop = -math.inf
+        self.palms: deque[tuple[float, np.ndarray]] = deque()
+        self.armed = True
 
     @property
     def present(self) -> bool:
@@ -426,19 +439,42 @@ class HandRecognizer:
         self.moving = self._moving(time)
         self._follow(time, dt, rate, self.moving)
         drop = self._strokes(time, tip)
+        palm = palm_center(points)
+        self._remember(self.palms, time, palm, self.RELEASE_WINDOW)
 
         return HandState(
             hand=True,
             pose=pose,
             tip=tip,
-            palm=palm_center(points),
+            palm=palm,
             spin=spin,
             omega=self.omega,
             circling=self.circling,
             pointing_down=self.pointing_down,
             drop=drop,
             open=self.open_score >= self.OPEN_GATE,
+            release=self._release(),
         )
+
+    def _release(self) -> bool:
+        """Whether the hand has just opened and holds still: once per opening."""
+        if self.open_score <= self.RELEASE_REARM:
+            self.armed = True
+
+        if not self.armed or self.open_score < self.RELEASE_GATE or self.circling or len(self.palms) < 3:
+            return False
+
+        palms = np.array([palm for _, palm in self.palms])
+        travel = float(np.linalg.norm(np.diff(palms, axis=0), axis=1).sum())
+        span = self.palms[-1][0] - self.palms[0][0]
+        speed = travel / max(span, 1e-3) / max(self.hand_size or 0.0, 1e-3)
+
+        if speed > self.RELEASE_STILL:
+            return False
+
+        self.armed = False
+
+        return True
 
     @staticmethod
     def _remember(history: deque, time: float, point: np.ndarray, seconds: float) -> None:
@@ -463,6 +499,8 @@ class HandRecognizer:
         self.tracked_since = None
         self.down_score = 0.0
         self.pointing_down = False
+        self.palms.clear()
+        self.armed = True
 
     def _update_pose(self, pose: Pose, dt: float) -> None:
         if pose == Pose.POINT_DOWN:
@@ -690,6 +728,13 @@ class GestureRecognizer:
         self._choose_lead(states)
         zoom = self._zoom(time, states)
         lead = states[self.lead]
+        opened = [s for s in states if s.release]
+        release = None
+
+        if opened:
+            palm = opened[0].palm
+            release = (float(palm[0] / self._aspect), float(palm[1]))
+
         visible = [k for k in [self.lead, *range(self.HANDS)] if assigned[k] is not None]
         order = list(dict.fromkeys(visible))
         cursor = None
@@ -707,6 +752,7 @@ class GestureRecognizer:
             circling=lead.circling,
             pointing_down=any(s.pointing_down for s in states),
             drop=any(s.drop for s in states),
+            release=release,
             zoom=zoom,
             zooming=self.zooming,
             hands=tuple(assigned[k] for k in order),

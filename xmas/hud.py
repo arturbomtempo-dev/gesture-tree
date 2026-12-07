@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 import pygame
 
+from . import timeline as tl
 from .camera import CONNECTIONS, HandTracker, Status
 from .director import Director, Stage
 from .gestures import Gesture, Pose
@@ -32,7 +33,7 @@ HINT = (
 )
 
 TOASTS = {
-    "build": ("Nice! Keep circling to grow the tree", ACCENT, 3.5),
+    "build": ("Planted! Now twirl your index finger to grow the tree", ACCENT, 4.0),
     "gifts": ("The tree is ready! Swipe your finger down to drop the gifts", GOLD, 6.0),
     "finale": ("Merry Christmas! Keep circling to spin the tree", RED, 5.0),
 }
@@ -153,7 +154,15 @@ def _draw_icon(kind: str, size: int, color) -> pygame.Surface:
     c = big / 2
     head = big * 0.2
 
-    if kind == "circle":
+    if kind == "seed":
+        drop = [(c, big * 0.1)]
+        angles = np.linspace(-0.15 * math.pi, 1.15 * math.pi, 32)
+        drop += [(c + big * 0.2 * math.cos(a), big * 0.5 + big * 0.2 * math.sin(a)) for a in angles]
+        pygame.draw.polygon(surf, color, drop, width)
+        rx, ry, cy = big * 0.38, big * 0.08, big * 0.86
+        pygame.draw.ellipse(surf, color, (c - rx, cy - ry, rx * 2, ry * 2), max(2, width // 2))
+
+    elif kind == "circle":
         r = big * 0.3
         start, end = -math.pi / 2 + 0.55, -math.pi / 2 + 0.55 + math.tau * 0.82
         angles = np.linspace(start, end, 48)
@@ -271,7 +280,8 @@ class Hud:
 
     def update(self, dt: float, stage: Stage) -> None:
         target = 1.0 if stage == Stage.INTRO else 0.0
-        self.intro += (target - self.intro) * (1.0 - math.exp(-dt * 5.0))
+        rate = 5.0 if stage == Stage.INTRO else 10.0
+        self.intro += (target - self.intro) * (1.0 - math.exp(-dt * rate))
 
     def draw(self, screen: pygame.Surface, director: Director, tracker: HandTracker | None, clock: float) -> None:
         steps = self._steps(director, clock)
@@ -307,13 +317,28 @@ class Hud:
         else:
             down = "locked"
 
+        planted = director.story >= tl.PLANTED
+
+        if stage == Stage.INTRO:
+            twirl = "locked"
+        elif built:
+            twirl = "done"
+        else:
+            twirl = "active" if planted else "ready"
+
         return [
             Step(
+                "seed",
+                "Open your hand",
+                "A drop of light falls and plants the base of the tree",
+                "active" if stage == Stage.INTRO else "done",
+            ),
+            Step(
                 "circle",
-                "Draw circles",
+                "Twirl to grow",
                 "Twirl your index finger in small circles to build the tree",
-                "done" if built else "active",
-                None if built else director.build_progress,
+                twirl,
+                director.build_progress if planted and not built else None,
             ),
             Step(
                 "down",
@@ -360,7 +385,7 @@ class Hud:
         if self.gesture is None or not self.gesture.hand:
             return "Show one hand to the camera", AMBER
 
-        return "Hand detected: twirl your index finger to begin", ACCENT
+        return "Hand detected: open your hand to begin", ACCENT
 
     def _draw_step(self, surf, step: Step, x: int, y: int, width: int, clock: float, large: bool) -> int:
         u = self.u
@@ -433,7 +458,7 @@ class Hud:
             y += img.get_height()
 
         y += round(u * 0.8)
-        body = "Raise one hand in front of the camera. Everything is controlled with your index finger."
+        body = "Raise one hand and open it to plant the tree. Then your index finger does the rest."
 
         for line in self.paint.wrap(body, self._size(1.5), inner):
             img = self.paint.text(line, self._size(1.5), MUTED)

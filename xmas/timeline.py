@@ -14,8 +14,10 @@ class Span:
         return min(1.0, max(0.0, (t - self.start) / (self.end - self.start)))
 
 
+SEED = Span(0.0, 0.5)
 SNOWBED = Span(0.5, 2.2)
 TRUNK = Span(1.6, 2.7)
+PLANTED = TRUNK.end
 NEEDLES = Span(2.5, 10.5)
 TINSEL = Span(10.0, 12.6)
 LIGHTS = Span(11.0, 14.2)
