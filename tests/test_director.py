@@ -153,28 +153,68 @@ def test_circling_does_not_spin_the_tree_while_building(director):
     assert director.yaw_velocity == pytest.approx(Director.BASE_SPIN)
 
 
-def test_circling_spins_the_finished_tree_and_keeps_the_direction(director):
-    circle(director, 7.0)
+def test_the_twirl_sets_which_way_the_tree_idles_while_building(director):
+    circle(director, 2.0, turns_per_second=-1.0)
+
+    assert director.stage == Stage.BUILD
+    assert director.yaw_velocity == pytest.approx(-Director.BASE_SPIN, abs=0.01)
+
+
+def test_building_takes_several_twirls_however_fast(director):
+    circle(director, 2.0, turns_per_second=4.0)
+
+    assert director.stage == Stage.BUILD
+    assert director.build_progress < 0.75
+
+
+def finish(director: Director) -> None:
+    circle(director, 14.0)
     run(director, 5.0)
 
     assert director.stage == Stage.GIFTS
 
-    circle(director, 1.0, turns_per_second=-1.0)
 
-    assert director.yaw_velocity > 7.0
+def test_a_clockwise_twirl_turns_the_front_of_the_tree_left(director):
+    finish(director)
+    circle(director, 1.5, turns_per_second=2.0)
+
+    assert director.yaw_velocity > 2.0
+
+
+def test_circling_spins_the_finished_tree_gently_and_keeps_the_direction(director):
+    finish(director)
+    circle(director, 1.5, turns_per_second=-2.0)
+
+    assert -Director.MAX_SPIN - 1e-9 <= director.yaw_velocity < -2.0
 
     run(director, 1.0)
 
-    assert director.yaw_velocity > 3.0
+    assert director.yaw_velocity < -1.0
 
-    run(director, 8.0)
+    run(director, 10.0)
+
+    assert director.yaw_velocity == pytest.approx(-Director.BASE_SPIN, abs=0.05)
+
+    circle(director, 1.0, turns_per_second=1.0)
+    run(director, 10.0)
 
     assert director.yaw_velocity == pytest.approx(Director.BASE_SPIN, abs=0.05)
 
-    circle(director, 1.0, turns_per_second=1.0)
-    run(director, 8.0)
 
-    assert director.yaw_velocity == pytest.approx(-Director.BASE_SPIN, abs=0.05)
+def test_a_misread_moment_never_turns_the_tree_around(director):
+    finish(director)
+    circle(director, 1.0, turns_per_second=2.0)
+    before = director.yaw_velocity
+
+    for _ in range(6):
+        circle(director, 0.2, turns_per_second=-2.0)
+        circle(director, 0.5, turns_per_second=2.0)
+
+        assert director.yaw_velocity > 0.6 * before
+
+    circle(director, 1.0, turns_per_second=-2.0)
+
+    assert director.yaw_velocity < 0
 
 
 def test_autoplay_runs_the_whole_show(director):

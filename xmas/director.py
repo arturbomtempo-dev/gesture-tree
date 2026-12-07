@@ -8,6 +8,11 @@ While building, the target grows every frame with the smoothed speed of the twir
 so the tree grows at the pace of the hand and stops right after it. The playhead chases the
 target at a limited speed, so the build always looks smooth. Gifts overlap in the air, so
 pointing down releases all of them at once instead of pausing midway.
+
+The tree turns like a carousel pushed by the bottom of the finger's loop, which is the side
+nearest to the camera when the finger stirs the air: a clockwise loop on screen moves the
+front of the tree to the left. A twirl has to keep its new direction for a moment before the
+tree follows it, so a misread frame never yanks the tree the other way.
 """
 
 from __future__ import annotations
@@ -38,17 +43,19 @@ class Controls:
 
 
 class Director:
-    BUILD_TURNS = 3.0
-    BUILD_RATE = 10.0
-    MAX_LEAD = 0.5
+    BUILD_TURNS = 6.0
+    BUILD_OMEGA = 4.0 * math.pi
+    BUILD_RATE = 6.0
+    MAX_LEAD = 0.4
     ZOOM_STEP = 0.2
     ZOOM_MIN, ZOOM_MAX = 0.6, 1.6
     STRETCH_GAIN = 0.7
     BASE_SPIN = 0.32
-    SPIN_GAIN = 1.4
-    MAX_SPIN = 9.0
-    GRIP_RATE = 10.0
-    COAST_RATE = 0.8
+    SPIN_GAIN = 0.25
+    MAX_SPIN = 2.5
+    GRIP_RATE = 3.0
+    COAST_RATE = 0.6
+    TURN_AROUND = 0.35
 
     def __init__(self, gift_births: np.ndarray) -> None:
         self.gift_births = np.sort(np.asarray(gift_births, float))
@@ -63,6 +70,8 @@ class Director:
         self.zoom = self.zoom_target = 1.0
         self.base_spin = self.BASE_SPIN
         self.yaw_velocity = self.BASE_SPIN
+        self.heading = 1.0
+        self.against = 0.0
         self.events: list[str] = []
 
     @property
@@ -117,7 +126,7 @@ class Director:
 
         if stage in (Stage.INTRO, Stage.BUILD):
             if controls.circling:
-                gain = abs(controls.omega) * dt * tl.BUILT / (self.BUILD_TURNS * math.tau)
+                gain = min(abs(controls.omega), self.BUILD_OMEGA) * dt * tl.BUILT / (self.BUILD_TURNS * math.tau)
                 self.target = min(tl.BUILT, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
             return
 
@@ -125,14 +134,34 @@ class Director:
             self.target = self.gifts_done
 
     def _spin(self, dt: float, controls: Controls) -> None:
+        """Turns the finished tree with the twirl and lets it coast afterwards. While building,
+        the twirl only sets which way the tree idles."""
         built = self.stage in (Stage.GIFTS, Stage.FINALE)
+        turning = controls.circling and controls.omega != 0.0 and self._steady(dt, controls.omega)
 
-        if built and controls.circling:
-            goal = max(-self.MAX_SPIN, min(self.MAX_SPIN, -controls.omega * self.SPIN_GAIN))
-            self.base_spin = math.copysign(self.BASE_SPIN, goal)
+        if turning:
+            self.base_spin = math.copysign(self.BASE_SPIN, self.heading)
+
+        if built and turning:
+            goal = math.copysign(min(self.MAX_SPIN, abs(controls.omega) * self.SPIN_GAIN), self.heading)
             rate = self.GRIP_RATE
         else:
             goal = self.base_spin
-            rate = self.COAST_RATE
+            rate = self.COAST_RATE if built else self.GRIP_RATE
 
         self.yaw_velocity += (goal - self.yaw_velocity) * (1.0 - math.exp(-dt * rate))
+
+    def _steady(self, dt: float, omega: float) -> bool:
+        """Whether the twirl goes the way the tree already follows; a new way takes over once it lasts."""
+        if math.copysign(1.0, omega) == self.heading:
+            self.against = 0.0
+            return True
+
+        self.against += dt
+
+        if self.against < self.TURN_AROUND:
+            return False
+
+        self.heading, self.against = -self.heading, 0.0
+
+        return True
