@@ -110,10 +110,6 @@ class App:
         self.clock += dt
         self.director.update(dt, self._read_hand())
 
-        for event in self.director.events:
-            if self.hud is not None:
-                self.hud.notify(event, self.clock, guided=not self.director.autoplay)
-
         self.director.events.clear()
 
         if self.hud is not None:
@@ -148,7 +144,7 @@ class App:
             release = release or self.gesture.release
 
             if self.hud is not None:
-                self.hud.observe(self.gesture, sample.frame, self.clock, self.director.stage)
+                self.hud.observe(self.gesture, self.clock)
 
         g = self.gesture
 
@@ -182,7 +178,7 @@ class App:
         screen.blit(self.vignette, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
         if self.hud is not None:
-            self.hud.draw(screen, self.director, self.tracker, clock)
+            self.hud.draw(screen, self.tracker, clock)
 
             if self.paused:
                 self.hud.draw_paused(screen)
