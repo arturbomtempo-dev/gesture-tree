@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
 VENV_PY = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-MODULES = ("numpy", "pygame", "cv2", "mediapipe")
+MODULES = ("numpy", "pygame", "cv2", "mediapipe", *(("AVFoundation",) if sys.platform == "darwin" else ()))
 RETRY_FLAG = "GESTURE_TREE_BOOTSTRAPPED"
 
 

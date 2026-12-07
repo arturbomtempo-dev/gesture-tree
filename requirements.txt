@@ -2,3 +2,4 @@ pygame-ce>=2.5
 numpy>=1.26
 mediapipe>=0.10.14
 opencv-contrib-python>=4.9
+pyobjc-framework-AVFoundation>=10; sys_platform == "darwin"

@@ -26,7 +26,10 @@ BORDER = (255, 255, 255, 34)
 
 TRAIL_SECONDS = 0.6
 
-HINT = "Enter  play automatically   ·   F  fullscreen   ·   S  save image   ·   R  restart   ·   Q  quit"
+HINT = (
+    "Enter  play automatically   ·   C  switch camera   ·   F  fullscreen   ·   S  save image   ·   R  restart"
+    "   ·   Q  quit"
+)
 
 TOASTS = {
     "build": ("Nice! Keep circling to grow the tree", ACCENT, 3.5),
@@ -241,6 +244,9 @@ class Hud:
             return
 
         text, color, seconds = TOASTS[event]
+        self.toast(text, clock, color, seconds)
+
+    def toast(self, text: str, clock: float, color=TEXT, seconds: float = 2.4) -> None:
         self.toasts = [t for t in self.toasts if t[0] != text][-1:]
         self.toasts.append((text, color, clock, seconds))
 

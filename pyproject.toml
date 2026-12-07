@@ -8,7 +8,13 @@ version = "2026.12.25"
 description = "A 3D Christmas tree made of characters that you build in the air with your hand, through the webcam."
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["pygame-ce>=2.5", "numpy>=1.26", "mediapipe>=0.10.14", "opencv-contrib-python>=4.9"]
+dependencies = [
+    "pygame-ce>=2.5",
+    "numpy>=1.26",
+    "mediapipe>=0.10.14",
+    "opencv-contrib-python>=4.9",
+    "pyobjc-framework-AVFoundation>=10; sys_platform == 'darwin'",
+]
 license = { text = "MIT" }
 authors = [{ name = "Artur Bomtempo" }]
 keywords = ["christmas", "ascii-art", "3d", "animation", "pygame", "hand-tracking", "mediapipe", "gestures"]

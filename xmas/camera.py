@@ -2,6 +2,10 @@
 
 The heavy imports, the model download and the camera itself all live in the worker thread,
 so the window opens instantly and keeps running at full speed while the camera warms up.
+
+OpenCV only knows cameras by number. On macOS it numbers them sorted by their unique id, so
+an iPhone connected through Continuity Camera can easily take index 0. The device list is read
+from AVFoundation in that same order, so the built-in camera can be picked by default.
 """
 
 from __future__ import annotations
@@ -58,6 +62,40 @@ class Status(Enum):
 
 
 @dataclass(frozen=True)
+class CameraInfo:
+    index: int
+    name: str
+    builtin: bool
+
+
+def list_cameras() -> list[CameraInfo]:
+    """Video devices in the order OpenCV numbers them. Empty when the names are unknown."""
+    if sys.platform != "darwin":
+        return []
+
+    try:
+        import AVFoundation as av
+    except ImportError:
+        return []
+
+    builtin = av.AVCaptureDeviceTypeBuiltInWideAngleCamera
+    external = getattr(av, "AVCaptureDeviceTypeExternal", None) or av.AVCaptureDeviceTypeExternalUnknown
+    session = av.AVCaptureDeviceDiscoverySession.discoverySessionWithDeviceTypes_mediaType_position_(
+        [builtin, external], av.AVMediaTypeVideo, av.AVCaptureDevicePositionUnspecified
+    )
+    devices = sorted(session.devices(), key=lambda device: str(device.uniqueID()))
+
+    return [
+        CameraInfo(index, str(device.localizedName()), device.deviceType() == builtin)
+        for index, device in enumerate(devices)
+    ]
+
+
+def preferred_camera(cameras: list[CameraInfo]) -> int:
+    return next((camera.index for camera in cameras if camera.builtin), 0)
+
+
+@dataclass(frozen=True)
 class HandSample:
     time: float
     landmarks: np.ndarray | None
@@ -65,8 +103,10 @@ class HandSample:
 
 
 class HandTracker:
-    def __init__(self, camera: int = 0, width: int = 640, height: int = 480) -> None:
-        self.camera = camera
+    def __init__(self, camera: int | None = None, width: int = 640, height: int = 480) -> None:
+        self.requested = camera
+        self.camera = camera if camera is not None else 0
+        self.cameras: list[CameraInfo] = []
         self.size = (width, height)
         self.aspect = width / height
         self.status = Status.STARTING
@@ -77,6 +117,7 @@ class HandTracker:
         self._last_ms = -1
         self._lock = threading.Lock()
         self._stop = threading.Event()
+        self._switch = threading.Event()
         self._thread = threading.Thread(target=self._run, name="hand-tracker", daemon=True)
 
     def start(self) -> HandTracker:
@@ -87,6 +128,19 @@ class HandTracker:
     def stop(self) -> None:
         self._stop.set()
         self._thread.join(timeout=3.0)
+
+    @property
+    def camera_name(self) -> str:
+        return next((c.name for c in self.cameras if c.index == self.camera), f"Camera {self.camera}")
+
+    def next_camera(self) -> bool:
+        if len(self.cameras) < 2:
+            return False
+
+        self.camera = (self.camera + 1) % len(self.cameras)
+        self._switch.set()
+
+        return True
 
     def drain(self) -> list[HandSample]:
         with self._lock:
@@ -116,6 +170,11 @@ class HandTracker:
             from mediapipe.tasks.python import vision
             from mediapipe.tasks.python.core.base_options import BaseOptions
 
+        self.cameras = list_cameras()
+
+        if self.requested is None:
+            self.camera = preferred_camera(self.cameras)
+
         options = vision.HandLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(path)),
             running_mode=vision.RunningMode.VIDEO,
@@ -139,6 +198,10 @@ class HandTracker:
                     self._track(cv2, mp, capture, landmarker)
                 finally:
                     capture.release()
+
+                if self._switch.is_set():
+                    self._switch.clear()
+                    continue
 
                 if not self._stop.is_set():
                     self._set(Status.WAITING, "The camera stopped sending frames. Is another app using it?")
@@ -183,8 +246,10 @@ class HandTracker:
         while not self._stop.is_set():
             self._set(Status.STARTING, "Starting the camera")
 
+            backend = cv2.CAP_AVFOUNDATION if sys.platform == "darwin" else cv2.CAP_ANY
+
             with quiet_stderr():
-                capture = cv2.VideoCapture(self.camera)
+                capture = cv2.VideoCapture(self.camera, backend)
 
             if capture.isOpened():
                 capture.set(cv2.CAP_PROP_FRAME_WIDTH, self.size[0])
@@ -204,7 +269,7 @@ class HandTracker:
         failures = 0
         first = True
 
-        while not self._stop.is_set():
+        while not self._stop.is_set() and not self._switch.is_set():
             ok, frame = capture.read()
 
             if not ok:

@@ -16,7 +16,7 @@ import numpy as np
 import pygame
 
 from . import timeline as tl
-from .camera import HandTracker
+from .camera import HandTracker, Status, list_cameras
 from .director import Controls, Director
 from .effects import Bloom, Snowfall, Starfield, sky, vignette
 from .geometry import GIFT, build_scene
@@ -39,15 +39,16 @@ class App:
         signature: str,
         seed: int | None,
         fullscreen: bool = False,
-        camera: int | None = 0,
+        camera: int | None = None,
+        auto: bool = False,
     ) -> None:
         self.message, self.signature = message, signature
         self.rng = np.random.default_rng(seed)
         cloud = build_scene(seed)
         self.renderer = Renderer(cloud)
         self.director = Director(cloud.g_birth[cloud.g_kind == GIFT])
-        self.auto = camera is None
-        self.tracker = None if self.auto else HandTracker(camera).start()
+        self.auto = auto
+        self.tracker = None if auto else HandTracker(camera).start()
         self.recognizer = GestureRecognizer()
         self.gesture: Gesture | None = None
         self.hud: Hud | None = None
@@ -203,6 +204,8 @@ class App:
                 self.paused = not self.paused
             elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 self.director.play()
+            elif key == pygame.K_c:
+                self._switch_camera()
             elif key == pygame.K_r:
                 self.restart()
             elif key == pygame.K_f:
@@ -228,6 +231,17 @@ class App:
             self._open(self.windowed_size)
 
         return True
+
+    def _switch_camera(self) -> None:
+        if self.tracker is None or self.hud is None:
+            return
+
+        if self.tracker.next_camera():
+            self.gesture = None
+            self.recognizer.reset()
+            self.hud.toast(f"Camera: {self.tracker.camera_name}", self.clock)
+        elif self.tracker.status == Status.RUNNING:
+            self.hud.toast("No other camera found", self.clock)
 
     def _toggle_fullscreen(self) -> None:
         self.fullscreen = not self.fullscreen
@@ -274,13 +288,25 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--fullscreen", action="store_true", help="start in fullscreen")
     p.add_argument("--size", metavar="WxH", help="window size, e.g. 1200x900")
     p.add_argument("--seed", type=int, default=2026, help="tree random seed (default: %(default)s)")
-    p.add_argument("--camera", type=int, default=0, metavar="INDEX", help="camera to use (default: %(default)s)")
+    p.add_argument("--camera", type=int, metavar="INDEX", help="camera to use (default: the built-in camera)")
+    p.add_argument("--list-cameras", action="store_true", help="list the available cameras and exit")
     p.add_argument("--auto", action="store_true", help="play the timed show without the camera")
     p.add_argument(
         "--screenshot", nargs=2, metavar=("SECONDS", "FILE"), help="save the frame at SECONDS to FILE and exit"
     )
 
     args = p.parse_args(argv)
+
+    if args.list_cameras:
+        cameras = list_cameras()
+
+        for camera in cameras:
+            print(f"{camera.index}  {camera.name}{'  (built-in)' if camera.builtin else ''}")
+
+        if not cameras:
+            print("Camera names are only available on macOS. Try --camera 0, 1, 2...")
+
+        return 0
 
     if args.screenshot:
         os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -289,9 +315,9 @@ def main(argv: list[str] | None = None) -> int:
     pygame.display.set_caption("Gesture Tree")
 
     size = tuple(int(v) for v in args.size.lower().split("x")) if args.size else default_size()
-    camera = None if args.auto or args.screenshot else args.camera
+    auto = bool(args.auto or args.screenshot)
 
-    app = App(size, args.message, args.signature, args.seed, args.fullscreen, camera)
+    app = App(size, args.message, args.signature, args.seed, args.fullscreen, args.camera, auto)
 
     try:
         if args.screenshot:
