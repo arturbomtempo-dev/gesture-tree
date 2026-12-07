@@ -415,3 +415,84 @@ def test_a_twirl_right_after_rest_is_recognized_within_a_third_of_a_second(clock
 
     assert started < 0.36
     assert all((f.omega > 0) == clockwise for f in frames if f.circling)
+
+
+def snaps(frames) -> list[float]:
+    return [f.time for f in frames if f.snap]
+
+
+def test_snapping_the_fingers_snaps_once():
+    script = Script().still((0.5, 0.5), 0.5, pose="pinch")
+    snapped_at = script.t
+    frames = run(script.still((0.5, 0.5), 0.8, pose="snapped").real(jitter=0.002))
+    times = snaps(frames)
+
+    assert len(times) == 1
+    assert snapped_at <= times[0] < snapped_at + 0.1
+
+
+def test_a_snap_survives_a_blurred_frame():
+    script = Script().still((0.5, 0.5), 0.5, pose="pinch").lost(2 / 30).still((0.5, 0.5), 0.5, pose="snapped")
+
+    assert len(snaps(run(script.real(jitter=0.002)))) == 1
+
+
+def test_opening_a_pinch_is_not_a_snap():
+    script = Script().still((0.5, 0.5), 0.5, pose="pinch").still((0.5, 0.5), 0.8, pose="open")
+
+    assert snaps(run(script.real(jitter=0.002))) == []
+
+
+def test_slowly_closing_a_pinch_into_a_fist_is_not_a_snap():
+    pinch, fist = hand((0.5, 0.5), pose="pinch"), hand((0.5, 0.5), pose="fist")
+    samples = [(i / 30, pinch) for i in range(15)]
+    samples += [(0.5 + i / 30, pinch + (fist - pinch) * (i + 1) / 9) for i in range(9)]
+    samples += [(0.8 + i / 30, fist) for i in range(15)]
+
+    assert snaps(run(samples)) == []
+
+
+def test_twirls_and_open_hands_never_snap():
+    script = Script().still((0.5, 0.45), 0.5).twirl(2.0).still((0.5, 0.5), 1.0, pose="open")
+
+    assert snaps(run(script.real())) == []
+
+
+def two_hands(left: Script, right: Script) -> list:
+    return together(left.real(seed=3), right.real(seed=4))
+
+
+def test_moving_both_hands_down_together_tilts_the_view_down():
+    left = Script().still((0.3, 0.35), 0.5, pose="open").stroke((0.3, 0.35), (0.3, 0.65), 0.5, pose="open")
+    right = Script().still((0.7, 0.35), 0.5, pose="open").stroke((0.7, 0.35), (0.7, 0.65), 0.5, pose="open")
+    frames = run(two_hands(left.still((0.3, 0.65), 0.5, pose="open"), right.still((0.7, 0.65), 0.5, pose="open")))
+    tilt = sum(f.tilt for f in frames)
+
+    assert 0.3 - 2 * GestureRecognizer.TILT_DEADZONE < tilt < 0.3 + 0.02
+    assert any(f.tilting for f in frames)
+    assert drops(frames) == 0
+    assert all(f.zoom == 1.0 for f in frames)
+
+
+def test_grabbing_hands_moving_up_tilt_the_view_up():
+    left = Script().still((0.3, 0.7), 0.5, pose="fist").stroke((0.3, 0.7), (0.3, 0.4), 0.6, pose="fist")
+    right = Script().still((0.7, 0.7), 0.5, pose="fist").stroke((0.7, 0.7), (0.7, 0.4), 0.6, pose="fist")
+    frames = run(two_hands(left, right))
+
+    assert sum(f.tilt for f in frames) < -0.18
+
+
+def test_hands_moving_apart_or_opposite_ways_do_not_tilt():
+    left = Script().still((0.4, 0.5), 0.5, pose="open").stroke((0.4, 0.5), (0.2, 0.3), 0.5, pose="open")
+    right = Script().still((0.6, 0.5), 0.5, pose="open").stroke((0.6, 0.5), (0.8, 0.7), 0.5, pose="open")
+    frames = run(two_hands(left, right))
+
+    assert not any(f.tilting for f in frames)
+    assert sum(f.tilt for f in frames) == 0.0
+
+
+def test_a_twirl_with_the_other_hand_resting_never_tilts():
+    left = Script().still((0.5, 0.45), 0.5).twirl(2.0)
+    right = Script().still((0.8, 0.5), 2.5, pose="open")
+
+    assert not any(f.tilting for f in run(two_hands(left, right)))

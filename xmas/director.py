@@ -1,8 +1,9 @@
 """Drives the show from the user's hands: opening the hand lets a drop of light fall and plant
-the base of the tree, twirling the index finger builds the rest, moving or pointing it down
-drops the gifts, stretching both open hands apart or together zooms, and, once
-the tree is finished, twirling spins it like a flywheel that keeps some momentum after the hand
-stops.
+the base of the tree, twirling the index finger builds and decorates it, snapping the fingers
+lights the star on top, moving or pointing the finger down drops the gifts, moving both hands
+down or up together tilts the view to see the tree from above or below, stretching both open
+hands apart or together zooms, and, once the tree is finished, twirling spins it like a
+flywheel that keeps some momentum after the hand stops.
 
 The story has a playhead (what is on screen) and a target (where the gestures asked it to go).
 While building, the target grows every frame with the smoothed speed of the twirling finger,
@@ -43,6 +44,8 @@ class Controls:
     zoom: float = 1.0
     drop: bool = False
     release: tuple[float, float] | None = None
+    snap: bool = False
+    tilt: float = 0.0
 
 
 class Director:
@@ -53,6 +56,10 @@ class Director:
     ZOOM_STEP = 0.2
     ZOOM_MIN, ZOOM_MAX = 0.6, 1.6
     STRETCH_GAIN = 0.7
+    PITCH = 0.24
+    PITCH_MIN, PITCH_MAX = -0.55, 1.3
+    TILT_GAIN = 4.0
+    TILT_RATE = 10.0
     BASE_SPIN = 0.32
     SPIN_GAIN = 0.25
     MAX_SPIN = 2.5
@@ -74,6 +81,7 @@ class Director:
         self.target = 0.0
         self.autoplay = False
         self.zoom = self.zoom_target = 1.0
+        self.pitch = self.pitch_target = self.PITCH
         self.base_spin = self.BASE_SPIN
         self.yaw_velocity = self.BASE_SPIN
         self.heading = 1.0
@@ -109,6 +117,15 @@ class Director:
     def zoom_by(self, steps: float) -> None:
         self.zoom_target = min(self.ZOOM_MAX, max(self.ZOOM_MIN, self.zoom_target + steps * self.ZOOM_STEP))
 
+    def tilt_by(self, radians: float) -> None:
+        """Turns the view up (positive, looking from above) or down, within limits."""
+        self.pitch_target = min(self.PITCH_MAX, max(self.PITCH_MIN, self.pitch_target + radians))
+
+    @property
+    def decorated(self) -> bool:
+        """Whether the tree is decorated and waits for the snap that lights the star."""
+        return tl.DECORATED - 1e-6 <= self.story < tl.BUILT and not self.autoplay
+
     def update(self, dt: float, controls: Controls) -> None:
         stage = self.stage
 
@@ -123,6 +140,11 @@ class Director:
             self.zoom_target = min(self.ZOOM_MAX, max(self.ZOOM_MIN, stretched))
 
         self.zoom += (self.zoom_target - self.zoom) * (1.0 - math.exp(-dt * 6.0))
+
+        if controls.tilt:
+            self.tilt_by(controls.tilt * self.TILT_GAIN)
+
+        self.pitch += (self.pitch_target - self.pitch) * (1.0 - math.exp(-dt * self.TILT_RATE))
         self._spin(dt, controls)
 
     def _twirl_pace(self, controls: Controls) -> float:
@@ -136,6 +158,9 @@ class Director:
         """How fast the playhead may chase the target. The base grows at its own natural pace,
         or as fast as the twirl once the drop has landed, so twirling right away never waits."""
         if self.autoplay or stage not in (Stage.INTRO, Stage.BUILD):
+            return 1.0
+
+        if self.story >= tl.DECORATED - 1e-6:
             return 1.0
 
         if self.story >= tl.PLANTED:
@@ -158,9 +183,13 @@ class Director:
             return
 
         if stage == Stage.BUILD:
-            if controls.circling and self.story >= tl.SEED.end:
+            if controls.snap and self.decorated:
+                self.target = tl.BUILT
+                return
+
+            if controls.circling and self.story >= tl.SEED.end and self.target < tl.DECORATED:
                 gain = self._twirl_pace(controls) * dt
-                reach = min(tl.BUILT, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
+                reach = min(tl.DECORATED, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
                 self.target = max(self.target, reach)
             return
 

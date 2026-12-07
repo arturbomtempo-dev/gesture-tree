@@ -39,6 +39,16 @@ def circle(director: Director, seconds: float, turns_per_second: float = 1.0) ->
     run(director, seconds, omega=omega, circling=abs(omega) > 1.2)
 
 
+def decorate(director: Director) -> None:
+    """Twirls until the tree is decorated, then snaps to light the star and waits for it."""
+    circle(director, 12.0)
+
+    assert director.decorated
+
+    director.update(DT, Controls(snap=True))
+    run(director, 2.0)
+
+
 def test_nothing_happens_without_gestures(fresh):
     run(fresh, 5.0)
 
@@ -113,8 +123,8 @@ def test_circling_builds_the_tree_and_stops_at_the_gifts(director):
     assert director.stage == Stage.BUILD
     assert 0 < director.build_progress < 1
 
-    circle(director, 12.0)
-    run(director, 3.0)
+    decorate(director)
+    run(director, 1.0)
 
     assert director.stage == Stage.GIFTS
     assert director.story == pytest.approx(tl.BUILT)
@@ -152,7 +162,7 @@ def test_building_pauses_when_the_finger_stops(director):
 
 
 def test_gifts_wait_for_the_finger_to_point_down(director):
-    circle(director, 14.0)
+    decorate(director)
     run(director, 5.0)
 
     assert director.stage == Stage.GIFTS
@@ -160,7 +170,7 @@ def test_gifts_wait_for_the_finger_to_point_down(director):
 
 
 def test_pointing_down_drops_the_gifts_then_the_finale_plays(director):
-    circle(director, 14.0)
+    decorate(director)
     run(director, 0.25, pointing_down=True)
     run(director, 1.0)
 
@@ -178,7 +188,7 @@ def test_pointing_down_drops_the_gifts_then_the_finale_plays(director):
 
 
 def test_a_downward_swipe_drops_the_gifts(director):
-    circle(director, 14.0)
+    decorate(director)
     director.update(DT, Controls(drop=True))
     run(director, 4.0)
 
@@ -251,7 +261,7 @@ def test_building_takes_several_twirls_however_fast(director):
 
 
 def finish(director: Director) -> None:
-    circle(director, 14.0)
+    decorate(director)
     run(director, 5.0)
 
     assert director.stage == Stage.GIFTS
@@ -305,3 +315,66 @@ def test_autoplay_runs_the_whole_show(director):
     run(director, tl.SIGNATURE + 1.0)
 
     assert director.stage == Stage.FINALE
+
+
+def test_twirling_decorates_the_tree_but_never_lights_the_star(director):
+    circle(director, 20.0, turns_per_second=2.0)
+    run(director, 2.0)
+
+    assert director.stage == Stage.BUILD
+    assert director.story == pytest.approx(tl.DECORATED)
+    assert director.story < tl.STAR
+    assert director.decorated
+
+
+def test_a_snap_lights_the_star_at_a_natural_pace(director):
+    circle(director, 12.0)
+    director.update(DT, Controls(snap=True))
+    run(director, 0.5)
+
+    assert tl.STAR < director.story < tl.BUILT
+
+    run(director, 1.5)
+
+    assert director.stage == Stage.GIFTS
+    assert "gifts" in director.events
+
+
+def test_a_snap_before_the_tree_is_decorated_does_nothing(director):
+    circle(director, 1.0)
+    target = director.target
+    director.update(DT, Controls(snap=True))
+
+    assert director.target == target
+
+    circle(director, 12.0)
+
+    assert director.story == pytest.approx(tl.DECORATED)
+
+
+def test_moving_both_hands_tilts_the_view_within_limits(fresh):
+    fresh.update(DT, Controls(tilt=0.1))
+    run(fresh, 1.0)
+
+    assert fresh.pitch == pytest.approx(Director.PITCH + 0.1 * Director.TILT_GAIN, abs=1e-3)
+
+    for _ in range(30):
+        fresh.update(DT, Controls(tilt=0.1))
+
+    run(fresh, 1.0)
+
+    assert fresh.pitch == pytest.approx(Director.PITCH_MAX, abs=1e-3)
+
+    for _ in range(60):
+        fresh.update(DT, Controls(tilt=-0.1))
+
+    run(fresh, 1.0)
+
+    assert fresh.pitch == pytest.approx(Director.PITCH_MIN, abs=1e-3)
+
+
+def test_the_view_follows_the_hands_closely(fresh):
+    fresh.update(DT, Controls(tilt=0.05))
+    run(fresh, 0.25)
+
+    assert fresh.pitch - Director.PITCH > 0.9 * 0.05 * Director.TILT_GAIN

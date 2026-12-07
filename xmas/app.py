@@ -59,7 +59,6 @@ class App:
 
     def restart(self) -> None:
         self.yaw = -0.4
-        self.pitch = 0.24
         self.paused = False
         self.dragging = False
         self.gesture = None
@@ -103,6 +102,10 @@ class App:
     def story(self) -> float:
         return self.director.story
 
+    @property
+    def pitch(self) -> float:
+        return self.director.pitch
+
     def step(self, dt: float) -> None:
         if self.paused:
             return
@@ -133,13 +136,17 @@ class App:
             return controls
 
         zoom = 1.0
+        tilt = 0.0
         drop = False
+        snap = False
         release = None
 
         for sample in self.tracker.drain():
             self.recognizer.aspect = self.tracker.aspect
             self.gesture = self.recognizer.update(sample.time, sample.hands)
             zoom *= self.gesture.zoom
+            tilt += self.gesture.tilt
+            snap = snap or self.gesture.snap
             drop = drop or self.gesture.drop
             release = release or self.gesture.release
 
@@ -156,6 +163,8 @@ class App:
         controls.zoom = zoom
         controls.drop = drop
         controls.release = release
+        controls.snap = snap
+        controls.tilt = tilt
 
         return controls
 
@@ -224,7 +233,7 @@ class App:
         elif event.type == pygame.MOUSEMOTION and self.dragging:
             dx, dy = event.rel
             self.yaw += dx * 0.008
-            self.pitch = min(0.6, max(0.02, self.pitch + dy * 0.004))
+            self.director.tilt_by(dy * 0.004)
         elif event.type == pygame.MOUSEWHEEL:
             self.director.zoom_by(event.y * 0.28)
         elif event.type == pygame.VIDEORESIZE and not self.fullscreen:

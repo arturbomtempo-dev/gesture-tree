@@ -1,5 +1,6 @@
-"""Turns hand landmarks into gestures: opening the hand, twirling the index finger, pointing or
-moving it down, and spreading both open hands apart or together.
+"""Turns hand landmarks into gestures: opening the hand, twirling the index finger, snapping the
+fingers, pointing or moving the finger down, spreading both open hands apart or together, and
+moving both hands up or down together.
 
 Landmarks follow the MediaPipe hand model (21 points per hand, normalized to the camera frame,
 already mirrored like a selfie). Internally every distance is measured in units of the frame
@@ -18,6 +19,14 @@ Opening the hand is a single moment: the hand turns open (or shows up open) and 
 for a breath. It fires once and fires again only after the hand closed in between, so a hand
 that simply stays open, or waves, never repeats it.
 
+A snap is the stretched middle finger pressed on the thumb that suddenly slips off it and
+lands on the palm: the two fingertips part fast while the middle fingertip falls towards the
+wrist. In a fist the thumb also rests on the middle finger, but the finger is curled, so it
+never arms a snap; opening the pinch straightens the finger, and closing it slowly is too slow.
+
+Moving both hands up or down together tilts the view, at the pace of the hands, once they have
+clearly moved the same way; a two handed move never drops the gifts.
+
 A downward movement is judged as a whole, from the moment the finger leaves rest until it
 stops (or blurs out of the frame): only a short, straight movement drops the gifts.
 """
@@ -33,7 +42,9 @@ from enum import Enum
 import numpy as np
 
 WRIST = 0
+THUMB_TIP = 4
 MIDDLE_KNUCKLE = 9
+MIDDLE_TIP = 12
 PALM = (0, 5, 9, 13, 17)
 INDEX = (5, 6, 8)
 OTHER_FINGERS = ((9, 10, 12), (13, 14, 16), (17, 18, 20))
@@ -62,8 +73,11 @@ class Gesture:
     pointing_down: bool = False
     drop: bool = False
     release: tuple[float, float] | None = None
+    snap: bool = False
     zoom: float = 1.0
     zooming: bool = False
+    tilt: float = 0.0
+    tilting: bool = False
     hands: tuple[np.ndarray, ...] = ()
 
 
@@ -327,6 +341,8 @@ class HandState:
     drop: bool = False
     open: bool = False
     release: bool = False
+    snap: bool = False
+    pointing: bool = False
 
 
 class HandRecognizer:
@@ -382,6 +398,14 @@ class HandRecognizer:
     POINT_DOWN_HOLD = 0.15
     POINT_DOWN_RELEASE = 0.2
 
+    SNAP_PINCH = 0.3
+    SNAP_REACH = 1.15
+    SNAP_HOLD = 0.15
+    SNAP_PART = 0.6
+    SNAP_CURL = 0.8
+    SNAP_WINDOW = 0.12
+    SNAP_COOLDOWN = 0.8
+
     RELEASE_GATE = 0.65
     RELEASE_REARM = 0.2
     RELEASE_STILL = 1.5
@@ -422,6 +446,11 @@ class HandRecognizer:
         self.last_drop = -math.inf
         self.palms: deque[tuple[float, np.ndarray]] = deque()
         self.armed = True
+        self.pinch_frames = 0
+        self.pinch_since = -math.inf
+        self.pinch_last = -math.inf
+        self.pinch_reach = 0.0
+        self.last_snap = -math.inf
 
     @property
     def present(self) -> bool:
@@ -490,7 +519,41 @@ class HandRecognizer:
             drop=drop,
             open=self.open_score >= self.OPEN_GATE,
             release=self._release(),
+            snap=self._snap(time, points),
+            pointing=self.point_score >= self.POINT_GATE,
         )
+
+    def _snap(self, time: float, points: np.ndarray) -> bool:
+        """Whether the middle finger has just slipped off the thumb onto the palm, after resting
+        on it for a moment, as when getting ready to snap."""
+        size = max(self.hand_size or 0.0, 1e-3)
+        gap = float(np.linalg.norm(points[THUMB_TIP] - points[MIDDLE_TIP])) / size
+        reach = float(np.linalg.norm(points[MIDDLE_TIP] - points[WRIST])) / size
+
+        if gap <= self.SNAP_PINCH and reach >= self.SNAP_REACH:
+            self.pinch_since = time if self.pinch_frames == 0 else self.pinch_since
+            self.pinch_frames += 1
+            self.pinch_last = time
+            self.pinch_reach = reach
+            return False
+
+        if time - self.pinch_last > self.SNAP_WINDOW:
+            self.pinch_frames = 0
+            return False
+
+        held = self.pinch_last - self.pinch_since >= self.SNAP_HOLD
+
+        if not held or gap < self.SNAP_PART or reach > self.SNAP_CURL * self.pinch_reach:
+            return False
+
+        self.pinch_frames = 0
+
+        if self.circling or time - self.last_snap < self.SNAP_COOLDOWN:
+            return False
+
+        self.last_snap = time
+
+        return True
 
     def _release(self) -> bool:
         """Whether the hand has just opened and holds still: once per opening."""
@@ -537,6 +600,7 @@ class HandRecognizer:
         self.pointing_down = False
         self.palms.clear()
         self.armed = True
+        self.pinch_frames = 0
 
     def _update_pose(self, pose: Pose, dt: float) -> None:
         if pose == Pose.POINT_DOWN:
@@ -730,6 +794,10 @@ class GestureRecognizer:
     ZOOM_DEADZONE = 0.08
     ZOOM_HOLD = 0.15
     ZOOM_SMOOTHING = 0.5
+    TILT_DEADZONE = 0.1
+    TILT_BALANCE = 0.5
+    TILT_SMOOTHING = 0.5
+    TILT_GRACE = 0.5
 
     def __init__(self, aspect: float = 4 / 3) -> None:
         self._aspect = aspect
@@ -757,6 +825,10 @@ class GestureRecognizer:
         self.spread: float | None = None
         self.anchor = 0.0
         self.zooming = False
+        self.tilt_from: np.ndarray | None = None
+        self.tilt_level: float | None = None
+        self.tilting = False
+        self.last_tilt = -math.inf
 
     @property
     def omega(self) -> float:
@@ -773,6 +845,8 @@ class GestureRecognizer:
 
         self._choose_lead(states)
         zoom = self._zoom(time, states)
+        tilt = self._tilt(time, states)
+        both = all(s.hand for s in states)
         lead = states[self.lead]
         opened = [s for s in states if s.release]
         release = None
@@ -797,10 +871,13 @@ class GestureRecognizer:
             omega=lead.omega,
             circling=lead.circling,
             pointing_down=any(s.pointing_down for s in states),
-            drop=any(s.drop for s in states),
+            drop=any(s.drop for s in states) and not both and time - self.last_tilt > self.TILT_GRACE,
             release=release,
+            snap=any(s.snap for s in states),
             zoom=zoom,
             zooming=self.zooming,
+            tilt=tilt,
+            tilting=self.tilting,
             hands=tuple(assigned[k] for k in order),
         )
 
@@ -882,6 +959,37 @@ class GestureRecognizer:
 
             if seen:
                 self.lead = seen[0]
+
+    def _tilt(self, time: float, states: list[HandState]) -> float:
+        """How far both hands moved down (positive) or up together since the last update, in
+        frame heights, once they clearly moved the same way and by similar amounts. Spreading them apart moves their
+        middle nowhere, so zooming never tilts."""
+        ready = all(s.hand and not s.pointing and not s.circling for s in states)
+
+        if not ready:
+            self.tilt_from, self.tilt_level, self.tilting = None, None, False
+            return 0.0
+
+        palms = np.array([s.palm[1] for s in states], float)
+
+        if self.tilt_from is None:
+            self.tilt_from, self.tilt_level = palms, float(palms.mean())
+
+        previous = self.tilt_level
+        self.tilt_level += (float(palms.mean()) - self.tilt_level) * self.TILT_SMOOTHING
+        self.last_tilt = time if self.tilting else self.last_tilt
+
+        if not self.tilting:
+            moved = palms - self.tilt_from
+            together = moved[0] * moved[1] > 0 and min(abs(moved)) >= self.TILT_BALANCE * max(abs(moved))
+            self.tilting = together and abs(float(moved.mean())) >= self.TILT_DEADZONE
+
+            if self.tilting:
+                self.last_tilt = time
+
+            return 0.0
+
+        return self.tilt_level - previous
 
     def _zoom(self, time: float, states: list[HandState]) -> float:
         """Zoom factor since the last update while both open hands stretch the scene."""
