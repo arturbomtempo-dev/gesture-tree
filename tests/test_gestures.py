@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from handmade import ASPECT, Script, hand, together
 
-from xmas.gestures import GestureRecognizer, Pose, RotationTracker, classify
+from xmas.gestures import GestureRecognizer, HandRecognizer, Pose, RotationTracker, classify
 
 
 def run(samples):
@@ -462,37 +462,54 @@ def two_hands(left: Script, right: Script) -> list:
     return together(left.real(seed=3), right.real(seed=4))
 
 
-def test_moving_both_hands_down_together_tilts_the_view_down():
-    left = Script().still((0.3, 0.35), 0.5, pose="open").stroke((0.3, 0.35), (0.3, 0.65), 0.5, pose="open")
-    right = Script().still((0.7, 0.35), 0.5, pose="open").stroke((0.7, 0.35), (0.7, 0.65), 0.5, pose="open")
-    frames = run(two_hands(left.still((0.3, 0.65), 0.5, pose="open"), right.still((0.7, 0.65), 0.5, pose="open")))
-    tilt = sum(f.tilt for f in frames)
+def tilt_of(frames) -> float:
+    return sum(f.tilt for f in frames)
 
-    assert 0.3 - 2 * GestureRecognizer.TILT_DEADZONE < tilt < 0.3 + 0.02
+
+def test_moving_a_closed_hand_down_tilts_the_view_down_at_its_pace():
+    script = Script().still((0.5, 0.3), 0.5, pose="fist").stroke((0.5, 0.3), (0.5, 0.6), 0.5, pose="fist")
+    frames = run(script.still((0.5, 0.6), 0.5, pose="fist").real())
+
+    assert 0.3 - 2 * HandRecognizer.TILT_DEADZONE < tilt_of(frames) < 0.3 + 0.02
     assert any(f.tilting for f in frames)
     assert drops(frames) == 0
-    assert all(f.zoom == 1.0 for f in frames)
 
 
-def test_grabbing_hands_moving_up_tilt_the_view_up():
-    left = Script().still((0.3, 0.7), 0.5, pose="fist").stroke((0.3, 0.7), (0.3, 0.4), 0.6, pose="fist")
-    right = Script().still((0.7, 0.7), 0.5, pose="fist").stroke((0.7, 0.7), (0.7, 0.4), 0.6, pose="fist")
-    frames = run(two_hands(left, right))
+def test_moving_a_closed_hand_up_tilts_the_view_up():
+    script = Script().still((0.5, 0.7), 0.5, pose="fist").stroke((0.5, 0.7), (0.5, 0.4), 0.6, pose="fist")
 
-    assert sum(f.tilt for f in frames) < -0.18
+    assert tilt_of(run(script.real())) < -0.2
 
 
-def test_hands_moving_apart_or_opposite_ways_do_not_tilt():
-    left = Script().still((0.4, 0.5), 0.5, pose="open").stroke((0.4, 0.5), (0.2, 0.3), 0.5, pose="open")
-    right = Script().still((0.6, 0.5), 0.5, pose="open").stroke((0.6, 0.5), (0.8, 0.7), 0.5, pose="open")
-    frames = run(two_hands(left, right))
+def test_a_closed_hand_that_barely_moves_does_not_tilt():
+    script = Script().still((0.5, 0.5), 0.5, pose="fist").stroke((0.5, 0.5), (0.5, 0.53), 0.4, pose="fist")
 
-    assert not any(f.tilting for f in frames)
-    assert sum(f.tilt for f in frames) == 0.0
+    assert not any(f.tilting for f in run(script.real()))
 
 
-def test_a_twirl_with_the_other_hand_resting_never_tilts():
-    left = Script().still((0.5, 0.45), 0.5).twirl(2.0)
-    right = Script().still((0.8, 0.5), 2.5, pose="open")
+def test_open_or_pointing_hands_moving_down_never_tilt():
+    for pose in ("open", "point"):
+        script = Script().still((0.5, 0.3), 0.5, pose=pose).stroke((0.5, 0.3), (0.5, 0.6), 0.4, pose=pose)
+
+        assert not any(f.tilting for f in run(script.real()))
+
+
+def test_opening_the_hand_lets_go_of_the_view():
+    script = Script().still((0.5, 0.3), 0.5, pose="fist").stroke((0.5, 0.3), (0.5, 0.5), 0.4, pose="fist")
+    script.still((0.5, 0.5), 0.6, pose="open").stroke((0.5, 0.5), (0.5, 0.3), 0.4, pose="open")
+    frames = run(script.real())
+    held = [f for f in frames if f.time > 1.6]
+
+    assert not any(f.tilting for f in held)
+    assert tilt_of(held) == 0.0
+
+
+def test_two_open_hands_moving_together_do_not_tilt():
+    left = Script().still((0.3, 0.35), 0.5, pose="open").stroke((0.3, 0.35), (0.3, 0.65), 0.5, pose="open")
+    right = Script().still((0.7, 0.35), 0.5, pose="open").stroke((0.7, 0.35), (0.7, 0.65), 0.5, pose="open")
 
     assert not any(f.tilting for f in run(two_hands(left, right)))
+
+
+def test_a_twirl_never_tilts():
+    assert not any(f.tilting for f in run(Script().still((0.5, 0.45), 0.5).twirl(2.0).real()))

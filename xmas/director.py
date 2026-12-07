@@ -1,7 +1,7 @@
 """Drives the show from the user's hands: opening the hand lets a drop of light fall and plant
 the base of the tree, twirling the index finger builds and decorates it, snapping the fingers
-lights the star on top, moving or pointing the finger down drops the gifts, moving both hands
-down or up together tilts the view to see the tree from above or below, stretching both open
+lights the star on top, moving or pointing the finger down drops the gifts, moving a closed
+hand down or up tilts the view to see the tree from above or below, stretching both open
 hands apart or together zooms, and, once the tree is finished, twirling spins it like a
 flywheel that keeps some momentum after the hand stops.
 
