@@ -144,7 +144,7 @@ class App:
             release = release or self.gesture.release
 
             if self.hud is not None:
-                self.hud.observe(self.gesture, self.clock)
+                self.hud.observe(self.gesture, self.clock, sample.frame)
 
         g = self.gesture
 

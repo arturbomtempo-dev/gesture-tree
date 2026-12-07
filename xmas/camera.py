@@ -24,7 +24,11 @@ from pathlib import Path
 import numpy as np
 
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task"
+PREVIEW_WIDTH = 320
 RETRY_SECONDS = 2.0
+
+HAND_CHAINS = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (5, 9, 10, 11, 12), (9, 13, 14, 15, 16), (13, 17), (0, 17, 18, 19, 20))
+CONNECTIONS = tuple(pair for chain in HAND_CHAINS for pair in zip(chain, chain[1:], strict=False))
 
 
 def model_path() -> Path:
@@ -95,6 +99,7 @@ def preferred_camera(cameras: list[CameraInfo]) -> int:
 class HandSample:
     time: float
     hands: list[np.ndarray]
+    frame: np.ndarray | None = None
 
 
 class HandTracker:
@@ -292,6 +297,9 @@ class HandTracker:
                 result = landmarker.detect_for_video(image, self._last_ms)
 
             hands = [np.array([(p.x, p.y, p.z) for p in hand], np.float32) for hand in result.hand_landmarks]
+            preview = cv2.resize(
+                rgb, (PREVIEW_WIDTH, round(PREVIEW_WIDTH * height / width)), interpolation=cv2.INTER_AREA
+            )
 
             self.aspect = width / height
 
@@ -299,7 +307,7 @@ class HandTracker:
                 self._set(Status.RUNNING, "Tracking")
 
             with self._lock:
-                self._samples.append(HandSample(now, hands))
+                self._samples.append(HandSample(now, hands, preview))
 
 
 def _ssl_context():
