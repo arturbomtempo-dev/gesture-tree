@@ -23,7 +23,9 @@ HINT = "drag to rotate   ·   mouse wheel: zoom   ·   F fullscreen   ·   S sav
 
 
 class App:
-    def __init__(self, size: tuple[int, int], message: str, signature: str, seed: int | None, fullscreen: bool = False) -> None:
+    def __init__(
+        self, size: tuple[int, int], message: str, signature: str, seed: int | None, fullscreen: bool = False
+    ) -> None:
         self.message, self.signature = message, signature
         self.rng = np.random.default_rng(seed)
         self.renderer = Renderer(build_scene(seed))
@@ -61,7 +63,7 @@ class App:
     def step(self, dt: float) -> None:
         if self.paused:
             return
-        
+
         self.t += dt
 
         if not self.dragging:
@@ -82,18 +84,18 @@ class App:
 
         self.snow.draw(screen, min(1.0, t / 2.0))
         screen.blit(self.vignette, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
-        
+
         if t > tl.HINT:
             k = min(1.0, (t - tl.HINT) / 2.0) * 0.55
             img = self.hint_font.render(HINT, True, (int(140 * k), int(150 * k), int(175 * k)))
             screen.blit(img, ((screen.get_width() - img.get_width()) // 2, screen.get_height() - img.get_height() - 10))
-        
+
         return screen
 
     def handle(self, event: pygame.event.Event) -> bool:
         if event.type == pygame.QUIT:
             return False
-        
+
         if event.type == pygame.KEYDOWN:
             key = event.key
 
@@ -149,9 +151,9 @@ class App:
             for event in pygame.event.get():
                 if not self.handle(event):
                     return
-                
+
             dt = min(clock.tick(60) / 1000.0, 0.05)
-            
+
             self.step(dt)
             self.render()
 
@@ -174,26 +176,28 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--fullscreen", action="store_true", help="start in fullscreen")
     p.add_argument("--size", metavar="WxH", help="window size, e.g. 800x1000")
     p.add_argument("--seed", type=int, default=2026, help="tree random seed (default: %(default)s)")
-    p.add_argument("--screenshot", nargs=2, metavar=("SECONDS", "FILE"), help="save the frame at SECONDS to FILE and exit")
+    p.add_argument(
+        "--screenshot", nargs=2, metavar=("SECONDS", "FILE"), help="save the frame at SECONDS to FILE and exit"
+    )
 
     args = p.parse_args(argv)
 
     if args.screenshot:
         os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-    
+
     pygame.init()
     pygame.display.set_caption("Merry Christmas")
-    
+
     size = tuple(int(v) for v in args.size.lower().split("x")) if args.size else default_size()
-    
+
     app = App(size, args.message, args.signature, args.seed, args.fullscreen)
 
     if args.screenshot:
         t_end, out = float(args.screenshot[0]), args.screenshot[1]
-        
+
         while app.t < t_end:
             app.step(min(1 / 30, t_end - app.t))
-        
+
         pygame.image.save(app.render(), out)
         print(f"frame t={t_end}s saved to {out}")
     else:

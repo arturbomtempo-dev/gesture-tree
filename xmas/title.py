@@ -28,10 +28,13 @@ class Title:
         aspect = text.get_width() / text.get_height()
         rows = min(rows, int(cols * cw / aspect / ch))
         sampled = pygame.transform.smoothscale(text, (cols, rows))
-        alpha = pygame.surfarray.array_alpha(sampled) if sampled.get_flags() & pygame.SRCALPHA else \
-            pygame.surfarray.array3d(sampled)[:, :, 0]
+        alpha = (
+            pygame.surfarray.array_alpha(sampled)
+            if sampled.get_flags() & pygame.SRCALPHA
+            else pygame.surfarray.array3d(sampled)[:, :, 0]
+        )
         c, r = np.nonzero(alpha > 110)
-        
+
         self.col = c + (width // cw - cols) // 2
         self.row = r + int(height * 0.75) // ch
         self.u = c / max(1, cols - 1)
@@ -47,41 +50,48 @@ class Title:
     def draw(self, screen: pygame.Surface, atlas: GlyphAtlas, t: float) -> None:
         if t < tl.TITLE:
             return
-        
+
         el = t - tl.TITLE
         on = t >= self.reveal
         visible = t >= self.reveal - 0.9
-        
+
         if visible.any():
             u = self.u[visible]
             gold, red = np.array([1.0, 0.76, 0.22]), np.array([0.95, 0.14, 0.22])
             mixk = 0.5 + 0.5 * np.cos(u * math.tau)
             rgb = red * mixk[:, None] + gold * (1 - mixk)[:, None]
-            band = np.exp(-((u - ((el * 0.35) % 1.6 - 0.3)) / 0.06) ** 2)
+            band = np.exp(-(((u - ((el * 0.35) % 1.6 - 0.3)) / 0.06) ** 2))
             rgb = rgb + band[:, None] * 0.55
             resolved = on[visible]
             flash = np.clip(1 - (t - self.reveal[visible]) / 0.35, 0, 1) * resolved
             rgb = rgb + flash[:, None] * 0.7
             scramble = (np.floor(t * 24 + self.u[visible] * 50).astype(np.int32) + self.bit[visible]) & 1
-            chars = np.where(resolved, np.where(self.bit[visible] == 1, CI["#"], CI["@"]),
-                             np.where(scramble == 1, CI["1"], CI["0"]))
+            chars = np.where(
+                resolved, np.where(self.bit[visible] == 1, CI["#"], CI["@"]), np.where(scramble == 1, CI["1"], CI["0"])
+            )
             rgb = np.where(resolved[:, None], rgb, np.array([0.2, 0.75, 0.5]) * 0.7)
             atlas.draw(screen, color_keys(chars.astype(np.int32), rgb), self.col[visible], self.row[visible])
 
         y = self.text_bottom + int(self.height * 0.02)
-        
+
         if t >= tl.SUBTITLE:
             shown = int((t - tl.SUBTITLE) * 34)
             text = self.message[:shown]
             img = self.sub_font.render(text or " ", True, (226, 232, 245))
             x = (self.width - self.sub_font.size(self.message)[0]) // 2
             screen.blit(img, (x, y))
-            
+
             if shown <= len(self.message) + 20 and int(t * 2.4) % 2 == 0:
                 cx = x + img.get_width() + 3
-                pygame.draw.rect(screen, (120, 230, 190), (cx, y + 4, max(2, self.sub_font.get_height() // 9), self.sub_font.get_height() - 8))
-        
+                pygame.draw.rect(
+                    screen,
+                    (120, 230, 190),
+                    (cx, y + 4, max(2, self.sub_font.get_height() // 9), self.sub_font.get_height() - 8),
+                )
+
         if t >= tl.SIGNATURE:
             k = min(1.0, (t - tl.SIGNATURE) / 1.2)
             img = self.sig_font.render(self.signature, True, (int(150 * k), int(160 * k), int(190 * k)))
-            screen.blit(img, ((self.width - img.get_width()) // 2, y + self.sub_font.get_height() + int(self.height * 0.012)))
+            screen.blit(
+                img, ((self.width - img.get_width()) // 2, y + self.sub_font.get_height() + int(self.height * 0.012))
+            )

@@ -36,18 +36,18 @@ def ease_out_back(t: float, k: float = 1.9) -> float:
 def ease_out_bounce(t: float) -> float:
     t = min(1.0, max(0.0, t))
     n, d = 7.5625, 2.75
-    
+
     if t < 1 / d:
         return n * t * t
-    
+
     if t < 2 / d:
         t -= 1.5 / d
         return n * t * t + 0.75
-    
+
     if t < 2.5 / d:
         t -= 2.25 / d
         return n * t * t + 0.9375
-    
+
     t -= 2.625 / d
-    
+
     return n * t * t + 0.984375

@@ -26,21 +26,21 @@ def _deps_ok() -> bool:
 def _bootstrap() -> None:
     if Path(sys.prefix).resolve() == VENV.resolve():
         sys.exit("Missing dependencies in .venv. Run: .venv/bin/pip install -r requirements.txt")
-    
+
     if not VENV_PY.exists():
         print("Setting up the environment for the first time (this only happens once)...")
         subprocess.check_call([sys.executable, "-m", "venv", str(VENV)])
         subprocess.check_call([str(VENV_PY), "-m", "pip", "install", "-q", "-r", str(ROOT / "requirements.txt")])
-    
+
     os.execv(str(VENV_PY), [str(VENV_PY), str(ROOT / "main.py"), *sys.argv[1:]])
 
 
 if __name__ == "__main__":
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
-    
+
     if not _deps_ok():
         _bootstrap()
-    
+
     sys.path.insert(0, str(ROOT))
     from xmas.app import main
 

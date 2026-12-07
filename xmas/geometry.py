@@ -25,24 +25,28 @@ STAR_Y = TOP_Y + 0.045
 GROUND_R = 0.58
 TAU = math.tau
 
-LIGHT_COLORS = np.array([
-    (1.00, 0.82, 0.52),
-    (1.00, 0.24, 0.26),
-    (0.30, 1.00, 0.45),
-    (0.30, 0.58, 1.00),
-    (1.00, 0.72, 0.18),
-    (1.00, 0.38, 0.80),
-    (0.35, 0.95, 1.00),
-])
-ORNAMENT_COLORS = np.array([
-    (0.90, 0.08, 0.14),
-    (1.00, 0.70, 0.16),
-    (0.14, 0.38, 1.00),
-    (0.82, 0.86, 0.96),
-    (0.62, 0.22, 0.95),
-    (0.95, 0.28, 0.55),
-    (0.90, 0.08, 0.14),
-])
+LIGHT_COLORS = np.array(
+    [
+        (1.00, 0.82, 0.52),
+        (1.00, 0.24, 0.26),
+        (0.30, 1.00, 0.45),
+        (0.30, 0.58, 1.00),
+        (1.00, 0.72, 0.18),
+        (1.00, 0.38, 0.80),
+        (0.35, 0.95, 1.00),
+    ]
+)
+ORNAMENT_COLORS = np.array(
+    [
+        (0.90, 0.08, 0.14),
+        (1.00, 0.70, 0.16),
+        (0.14, 0.38, 1.00),
+        (0.82, 0.86, 0.96),
+        (0.62, 0.22, 0.95),
+        (0.95, 0.28, 0.55),
+        (0.90, 0.08, 0.14),
+    ]
+)
 GIFT_COLORS = [
     ((0.78, 0.10, 0.16), (1.00, 0.78, 0.25)),
     ((0.12, 0.34, 0.85), (0.95, 0.95, 1.00)),
@@ -62,7 +66,7 @@ def silhouette(h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     h = np.clip(h, 0.0, 1.0)
     tier = np.mod(h * TIERS, 1.0)
     taper = (1.0 - h) ** 0.9
-    
+
     return BASE_R * taper * (0.56 + 0.44 * (1.0 - tier) ** 1.3) + 0.004, tier
 
 
@@ -74,8 +78,8 @@ def _sphere(n: int) -> np.ndarray:
     """Evenly spread unit vectors (Fibonacci sphere)."""
     i = np.arange(n) + 0.5
     phi = np.arccos(1 - 2 * i / n)
-    theta = math.pi * (1 + 5 ** 0.5) * i
-    
+    theta = math.pi * (1 + 5**0.5) * i
+
     return np.stack([np.cos(theta) * np.sin(phi), np.cos(phi), np.sin(theta) * np.sin(phi)], axis=1)
 
 
@@ -100,9 +104,7 @@ class SceneBuilder:
     def __init__(self, seed: int | None = None) -> None:
         self.rng = np.random.default_rng(seed)
         self.parts: list[dict[str, np.ndarray]] = []
-        self.groups: list[tuple[np.ndarray, float, int, np.ndarray, float]] = [
-            (np.zeros(3), 0.0, -1, np.zeros(3), 0.0)
-        ]
+        self.groups: list[tuple[np.ndarray, float, int, np.ndarray, float]] = [(np.zeros(3), 0.0, -1, np.zeros(3), 0.0)]
 
     def _group(self, center, birth: float, kind: int, color=(0, 0, 0), param: float = 0.0) -> int:
         self.groups.append((np.asarray(center, float), birth, kind, np.asarray(color, float), param))
@@ -111,16 +113,18 @@ class SceneBuilder:
     def _add(self, local, normal, color, kind: int, birth, group: int = 0, binary=None) -> None:
         n = len(local)
 
-        self.parts.append({
-            "local": np.asarray(local, np.float32),
-            "normal": _normalize(np.asarray(normal, np.float32)),
-            "color": np.broadcast_to(np.asarray(color, np.float32), (n, 3)).copy(),
-            "kind": np.full(n, kind, np.int8),
-            "group": np.full(n, group, np.int32),
-            "birth": np.broadcast_to(np.asarray(birth, np.float32), (n,)).copy(),
-            "seed": self.rng.random(n).astype(np.float32),
-            "binary": np.zeros(n, bool) if binary is None else binary,
-        })
+        self.parts.append(
+            {
+                "local": np.asarray(local, np.float32),
+                "normal": _normalize(np.asarray(normal, np.float32)),
+                "color": np.broadcast_to(np.asarray(color, np.float32), (n, 3)).copy(),
+                "kind": np.full(n, kind, np.int8),
+                "group": np.full(n, group, np.int32),
+                "birth": np.broadcast_to(np.asarray(birth, np.float32), (n,)).copy(),
+                "seed": self.rng.random(n).astype(np.float32),
+                "binary": np.zeros(n, bool) if binary is None else binary,
+            }
+        )
 
     def snowbed(self, n: int = 9000) -> None:
         r = GROUND_R * np.sqrt(self.rng.random(n))
@@ -129,25 +133,27 @@ class SceneBuilder:
         r, a = r[keep], a[keep]
         bump = 0.006 * np.sin(a * 7 + r * 31) + 0.004 * self.rng.random(len(r))
         local = np.stack([r * np.cos(a), bump, r * np.sin(a)], axis=1)
-        normal = np.stack([0.25 * self.rng.normal(size=len(r)), np.ones(len(r)), 0.25 * self.rng.normal(size=len(r))], axis=1)
+        normal = np.stack(
+            [0.25 * self.rng.normal(size=len(r)), np.ones(len(r)), 0.25 * self.rng.normal(size=len(r))], axis=1
+        )
         tone = 0.72 + 0.28 * self.rng.random(len(r))
         edge = np.clip((r - GROUND_R * 0.82) / (GROUND_R * 0.18), 0, 1)
         color = np.array([0.80, 0.87, 1.0]) * (tone * (1 - 0.45 * edge))[:, None]
         birth = tl.SNOWBED.start + (tl.SNOWBED.end - tl.SNOWBED.start) * r / GROUND_R
-        
+
         self._add(local, normal, color, SNOW, birth)
 
     def trunk(self, n: int = 2400) -> None:
         y = self.rng.random(n) * (FOLIAGE_Y0 + 0.06)
         a = self.rng.random(n) * TAU
-        
+
         r = 0.055 + 0.02 * (1 - y / (FOLIAGE_Y0 + 0.06)) ** 3
-        
+
         local = np.stack([r * np.cos(a), y, r * np.sin(a)], axis=1)
         normal = np.stack([np.cos(a), np.zeros(n), np.sin(a)], axis=1)
         color = np.array([0.42, 0.25, 0.13]) * (0.7 + 0.3 * self.rng.random(n))[:, None]
         birth = tl.TRUNK.start + (tl.TRUNK.end - tl.TRUNK.start) * y / (FOLIAGE_Y0 + 0.06)
-        
+
         self._add(local, normal, color, TRUNK, birth)
 
     def needles(self, n: int = 30000) -> None:
@@ -172,14 +178,16 @@ class SceneBuilder:
 
         tone = self.rng.random(n)
         green = np.array([0.05, 0.30, 0.13]) + np.outer(tone, [0.16, 0.50, 0.18])
-        occlusion = 1.0 - 0.55 * tier ** 2 - 0.35 * inner
+        occlusion = 1.0 - 0.55 * tier**2 - 0.35 * inner
         color = green * occlusion[:, None]
         snowy = (tier < 0.06) & (self.rng.random(n) < 0.35) & ~inner
         color[snowy] = np.array([0.62, 0.74, 0.88]) * self.rng.uniform(0.6, 0.85, (snowy.sum(), 1))
 
-        birth = tl.NEEDLES.start + (tl.NEEDLES.end - tl.NEEDLES.start) * np.clip(h + self.rng.uniform(-0.012, 0.012, n), 0, 1)
+        birth = tl.NEEDLES.start + (tl.NEEDLES.end - tl.NEEDLES.start) * np.clip(
+            h + self.rng.uniform(-0.012, 0.012, n), 0, 1
+        )
         binary = (self.rng.random(n) < 0.3) & ~snowy
-        
+
         self._add(local, normal, color, NEEDLE, birth, binary=binary)
 
     def tinsel(self, n: int = 2600, turns: float = 3.2) -> None:
@@ -199,7 +207,7 @@ class SceneBuilder:
     def lights(self, count: int = 150, turns: float = 5.5) -> None:
         span = tl.LIGHTS.end - tl.LIGHTS.start
         bulb = _sphere(10) * 0.012
-        
+
         for i in range(count):
             s = (i + self.rng.random() * 0.6) / count
             h = 0.03 + 0.92 * s
@@ -215,7 +223,7 @@ class SceneBuilder:
     def ornaments(self, count: int = 40, spacing: float = 0.1) -> None:
         spots: list[np.ndarray] = []
         tries = 0
-        
+
         while len(spots) < count and tries < 6000:
             tries += 1
             h = 0.04 + 0.84 * (1 - math.sqrt(self.rng.random()))
@@ -224,30 +232,30 @@ class SceneBuilder:
             radius, tier = silhouette(np.array([h]))
             r = float(radius[0]) * 0.98 + size * 0.4
             p = np.array([r * math.cos(a), FOLIAGE_Y0 + h * FOLIAGE_H - size * 0.6, r * math.sin(a), size])
-            
+
             if all(np.linalg.norm(p[:3] - q[:3]) > spacing for q in spots):
                 spots.append(p)
-        
+
         spots.sort(key=lambda p: p[1])
         span = tl.ORNAMENTS.end - tl.ORNAMENTS.start - 0.4
-        
+
         for i, p in enumerate(spots):
             size = float(p[3])
             pts = _sphere(int(260 * (size / 0.035) ** 2))
             color = ORNAMENT_COLORS[self.rng.integers(len(ORNAMENT_COLORS))]
             birth = tl.ORNAMENTS.start + span * i / max(1, len(spots) - 1)
             g = self._group(p[:3], birth, ORNAMENT, color)
-            
+
             self._add(pts * size, pts, color, ORNAMENT, birth, g)
-            
+
             cap = np.array([[0, size * 1.05, 0]]) + _sphere(14) * size * 0.22
-            
+
             self._add(cap, _sphere(14), (0.85, 0.75, 0.45), RIBBON, birth, g)
 
     def gifts(self, count: int = 7) -> None:
         step = (tl.GIFTS.end - tl.GIFTS.start - 0.6) / count
         order = self.rng.permutation(count)
-        
+
         for i in range(count):
             angle = i / count * TAU + self.rng.uniform(-0.2, 0.2)
             dist = self.rng.uniform(0.38, 0.47)
@@ -263,12 +271,14 @@ class SceneBuilder:
             g = self._group(center, birth, GIFT, box)
             colors = np.where(is_ribbon[:, None], np.array(ribbon), np.array(box))
             kinds = np.where(is_ribbon, RIBBON, GIFT)
-            
+
             for k in (GIFT, RIBBON):
                 m = kinds == k
                 self._add(local[m], normal[m], colors[m], k, birth, g)
-            
-            bow = np.vstack([_sphere(40) * 0.018 + (-0.016, hgt + 0.012, 0), _sphere(40) * 0.018 + (0.016, hgt + 0.012, 0)])
+
+            bow = np.vstack(
+                [_sphere(40) * 0.018 + (-0.016, hgt + 0.012, 0), _sphere(40) * 0.018 + (0.016, hgt + 0.012, 0)]
+            )
             self._add(bow @ rot.T, np.vstack([_sphere(40), _sphere(40)]) @ rot.T, ribbon, RIBBON, birth, g)
 
     def build(self) -> Cloud:
@@ -276,11 +286,13 @@ class SceneBuilder:
         order = np.argsort(cat["birth"], kind="stable")
         cat = {k: v[order] for k, v in cat.items()}
         centers, births, kinds, colors, params = zip(*self.groups)
-        
+
         return Cloud(
             **cat,
-            g_center=np.array(centers, np.float32), g_birth=np.array(births, np.float32),
-            g_kind=np.array(kinds, np.int8), g_color=np.array(colors, np.float32),
+            g_center=np.array(centers, np.float32),
+            g_birth=np.array(births, np.float32),
+            g_kind=np.array(kinds, np.int8),
+            g_color=np.array(colors, np.float32),
             g_param=np.array(params, np.float32),
         )
 
@@ -292,19 +304,22 @@ def _box(w: float, h: float, d: float, rng: np.random.Generator, step: float = 0
     zs = np.arange(-d / 2, d / 2 + 1e-9, step)
     ys = np.arange(0, h + 1e-9, step)
     X, Z = np.meshgrid(xs, zs)
-    pts.append(np.stack([X.ravel(), np.full(X.size, h), Z.ravel()], 1)); nrm.append(np.tile([0, 1, 0], (X.size, 1)))
-    
+    pts.append(np.stack([X.ravel(), np.full(X.size, h), Z.ravel()], 1))
+    nrm.append(np.tile([0, 1, 0], (X.size, 1)))
+
     for sign in (-1, 1):
         X, Y = np.meshgrid(xs, ys)
-        pts.append(np.stack([X.ravel(), Y.ravel(), np.full(X.size, sign * d / 2)], 1)); nrm.append(np.tile([0, 0, sign], (X.size, 1)))
+        pts.append(np.stack([X.ravel(), Y.ravel(), np.full(X.size, sign * d / 2)], 1))
+        nrm.append(np.tile([0, 0, sign], (X.size, 1)))
         Z, Y = np.meshgrid(zs, ys)
-        pts.append(np.stack([np.full(Z.size, sign * w / 2), Y.ravel(), Z.ravel()], 1)); nrm.append(np.tile([sign, 0, 0], (Z.size, 1)))
-    
+        pts.append(np.stack([np.full(Z.size, sign * w / 2), Y.ravel(), Z.ravel()], 1))
+        nrm.append(np.tile([sign, 0, 0], (Z.size, 1)))
+
     local = np.vstack(pts) + rng.normal(scale=0.0008, size=(sum(len(p) for p in pts), 3))
     normal = np.vstack(nrm).astype(float)
     band = 0.011
     is_ribbon = (np.abs(local[:, 0]) < band) | (np.abs(local[:, 2]) < band)
-    
+
     return local, normal, is_ribbon
 
 
@@ -317,5 +332,5 @@ def build_scene(seed: int | None = None) -> Cloud:
     b.lights()
     b.ornaments()
     b.gifts()
-    
+
     return b.build()
