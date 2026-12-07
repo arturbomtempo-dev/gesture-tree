@@ -1,0 +1,133 @@
+"""Drives the show from the user's hand: circles build the tree, pointing down drops the gifts,
+swipes zoom the camera and, once the tree is finished, circles spin it.
+
+The story has a playhead (what is on screen) and a target (where the gestures asked it to go).
+The playhead chases the target at a limited speed, so the build always looks smooth. Gifts
+overlap in the air, so pointing down releases all of them at once instead of pausing midway.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from enum import Enum
+
+import numpy as np
+
+from . import timeline as tl
+
+
+class Stage(Enum):
+    INTRO = "intro"
+    BUILD = "build"
+    GIFTS = "gifts"
+    FINALE = "finale"
+
+
+@dataclass
+class Controls:
+    spin: float = 0.0
+    omega: float = 0.0
+    circling: bool = False
+    pointing_down: bool = False
+    swipe: int = 0
+
+
+class Director:
+    BUILD_TURNS = 5.0
+    BUILD_RATE = 3.2
+    MAX_LEAD = 1.5
+    ZOOM_STEP = 0.18
+    ZOOM_MIN, ZOOM_MAX = 0.6, 1.5
+    BASE_SPIN = 0.32
+    MAX_SPIN = 6.0
+
+    def __init__(self, gift_births: np.ndarray) -> None:
+        self.gift_births = np.sort(np.asarray(gift_births, float))
+        self.gift_landings = self.gift_births + tl.GIFT_FALL
+        self.gifts_done = float(self.gift_landings.max()) if len(self.gift_landings) else tl.GIFTS.end
+        self.reset()
+
+    def reset(self) -> None:
+        self.story = 0.0
+        self.target = 0.0
+        self.autoplay = False
+        self.zoom = self.zoom_target = 1.0
+        self.base_spin = self.BASE_SPIN
+        self.yaw_velocity = self.BASE_SPIN
+        self.events: list[str] = []
+
+    @property
+    def stage(self) -> Stage:
+        if self.story >= self.gifts_done:
+            return Stage.FINALE
+
+        if self.story >= tl.BUILT:
+            return Stage.GIFTS
+
+        if self.story > 0 or self.target > 0:
+            return Stage.BUILD
+
+        return Stage.INTRO
+
+    @property
+    def build_progress(self) -> float:
+        return min(1.0, self.story / tl.BUILT)
+
+    @property
+    def gift_progress(self) -> float:
+        return min(1.0, max(0.0, (self.story - tl.BUILT) / (self.gifts_done - tl.BUILT)))
+
+    def play(self) -> None:
+        self.autoplay = True
+
+    def zoom_by(self, steps: float) -> None:
+        self.zoom_target = min(self.ZOOM_MAX, max(self.ZOOM_MIN, self.zoom_target + steps * self.ZOOM_STEP))
+
+    def update(self, dt: float, controls: Controls) -> None:
+        stage = self.stage
+
+        self._advance_target(dt, stage, controls)
+
+        rate = self.BUILD_RATE if stage in (Stage.INTRO, Stage.BUILD) and not self.autoplay else 1.0
+        self.story += min(max(0.0, self.target - self.story), dt * rate)
+
+        if self.stage != stage:
+            self.events.append(self.stage.value)
+
+        if controls.swipe:
+            before = self.zoom_target
+            self.zoom_by(controls.swipe)
+
+            if self.zoom_target != before:
+                self.events.append("zoom_in" if controls.swipe > 0 else "zoom_out")
+
+        self.zoom += (self.zoom_target - self.zoom) * (1.0 - math.exp(-dt * 6.0))
+        self._spin(dt, controls)
+
+    def _advance_target(self, dt: float, stage: Stage, controls: Controls) -> None:
+        if self.autoplay or stage == Stage.FINALE:
+            self.target = math.inf
+            return
+
+        if stage in (Stage.INTRO, Stage.BUILD):
+            if controls.spin:
+                gain = abs(controls.spin) * tl.BUILT / (self.BUILD_TURNS * math.tau)
+                self.target = min(tl.BUILT, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
+            return
+
+        if controls.pointing_down:
+            self.target = self.gifts_done
+
+    def _spin(self, dt: float, controls: Controls) -> None:
+        built = self.stage in (Stage.GIFTS, Stage.FINALE)
+
+        if built and controls.circling:
+            goal = max(-self.MAX_SPIN, min(self.MAX_SPIN, -controls.omega * 0.9))
+            self.base_spin = math.copysign(self.BASE_SPIN, goal)
+            rate = 8.0
+        else:
+            goal = self.base_spin
+            rate = 1.5
+
+        self.yaw_velocity += (goal - self.yaw_velocity) * (1.0 - math.exp(-dt * rate))

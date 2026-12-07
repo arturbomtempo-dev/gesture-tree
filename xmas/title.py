@@ -47,11 +47,10 @@ class Title:
         self.message, self.signature = message, signature
         self.width, self.height = width, height
 
-    def draw(self, screen: pygame.Surface, atlas: GlyphAtlas, t: float) -> None:
+    def draw(self, screen: pygame.Surface, atlas: GlyphAtlas, t: float, clock: float) -> None:
         if t < tl.TITLE:
             return
 
-        el = t - tl.TITLE
         on = t >= self.reveal
         visible = t >= self.reveal - 0.9
 
@@ -60,12 +59,12 @@ class Title:
             gold, red = np.array([1.0, 0.76, 0.22]), np.array([0.95, 0.14, 0.22])
             mixk = 0.5 + 0.5 * np.cos(u * math.tau)
             rgb = red * mixk[:, None] + gold * (1 - mixk)[:, None]
-            band = np.exp(-(((u - ((el * 0.35) % 1.6 - 0.3)) / 0.06) ** 2))
+            band = np.exp(-(((u - ((clock * 0.35) % 1.6 - 0.3)) / 0.06) ** 2))
             rgb = rgb + band[:, None] * 0.55
             resolved = on[visible]
             flash = np.clip(1 - (t - self.reveal[visible]) / 0.35, 0, 1) * resolved
             rgb = rgb + flash[:, None] * 0.7
-            scramble = (np.floor(t * 24 + self.u[visible] * 50).astype(np.int32) + self.bit[visible]) & 1
+            scramble = (np.floor(clock * 24 + self.u[visible] * 50).astype(np.int32) + self.bit[visible]) & 1
             chars = np.where(
                 resolved, np.where(self.bit[visible] == 1, CI["#"], CI["@"]), np.where(scramble == 1, CI["1"], CI["0"])
             )
@@ -81,7 +80,7 @@ class Title:
             x = (self.width - self.sub_font.size(self.message)[0]) // 2
             screen.blit(img, (x, y))
 
-            if shown <= len(self.message) + 20 and int(t * 2.4) % 2 == 0:
+            if shown <= len(self.message) + 20 and int(clock * 2.4) % 2 == 0:
                 cx = x + img.get_width() + 3
                 pygame.draw.rect(
                     screen,

@@ -1,4 +1,8 @@
-"""Window, main loop and controls."""
+"""Window, main loop and controls.
+
+By default the camera opens next to the empty scene and the user's hand drives the show.
+With ``--auto`` (or when saving a screenshot) the original timed animation plays instead.
+"""
 
 from __future__ import annotations
 
@@ -12,36 +16,65 @@ import numpy as np
 import pygame
 
 from . import timeline as tl
+from .camera import HandTracker
+from .director import Controls, Director
 from .effects import Bloom, Snowfall, Starfield, sky, vignette
-from .geometry import build_scene
+from .geometry import GIFT, build_scene
+from .gestures import Gesture, GestureRecognizer
+from .hud import Hud
 from .renderer import Renderer, View
 from .title import SANS, Title
 
 MESSAGE = "May 2027 be full of light, peace and achievements."
 SIGNATURE = "Artur Bomtempo  ·  arturbomtempo.dev"
-HINT = "drag to rotate   ·   mouse wheel: zoom   ·   F fullscreen   ·   S save image   ·   R restart"
+AUTO_HINT = "drag to rotate   ·   mouse wheel: zoom   ·   F fullscreen   ·   S save image   ·   R restart"
+STALE_GESTURE = 0.3
 
 
 class App:
     def __init__(
-        self, size: tuple[int, int], message: str, signature: str, seed: int | None, fullscreen: bool = False
+        self,
+        size: tuple[int, int],
+        message: str,
+        signature: str,
+        seed: int | None,
+        fullscreen: bool = False,
+        camera: int | None = 0,
     ) -> None:
         self.message, self.signature = message, signature
         self.rng = np.random.default_rng(seed)
-        self.renderer = Renderer(build_scene(seed))
+        cloud = build_scene(seed)
+        self.renderer = Renderer(cloud)
+        self.director = Director(cloud.g_birth[cloud.g_kind == GIFT])
+        self.auto = camera is None
+        self.tracker = None if self.auto else HandTracker(camera).start()
+        self.recognizer = GestureRecognizer()
+        self.gesture: Gesture | None = None
+        self.hud: Hud | None = None
         self.fullscreen = fullscreen
         self.windowed_size = size
-        self.zoom = 1.0
+        self.clock = 0.0
         self.restart()
         self._open(size)
 
     def restart(self) -> None:
-        self.t = 0.0
         self.yaw = -0.4
         self.pitch = 0.24
-        self.spin = 0.32
         self.paused = False
         self.dragging = False
+        self.gesture = None
+        self.director.reset()
+        self.recognizer.reset()
+
+        if self.auto:
+            self.director.play()
+
+        if self.hud is not None:
+            self.hud.reset()
+
+    def close(self) -> None:
+        if self.tracker is not None:
+            self.tracker.stop()
 
     def _open(self, size: tuple[int, int]) -> None:
         flags = pygame.FULLSCREEN if self.fullscreen else pygame.RESIZABLE
@@ -50,7 +83,7 @@ class App:
 
     def _layout(self) -> None:
         w, h = self.screen.get_size()
-        self.view = View.fit(w, h, self.zoom)
+        self.view = View.fit(w, h, self.director.zoom)
         self.renderer.set_view(self.view)
         self.sky = sky(w, h)
         self.vignette = vignette(w, h)
@@ -60,34 +93,96 @@ class App:
         self.title = Title(w, h, self.view.cw, self.view.ch, self.message, self.signature)
         self.hint_font = pygame.font.SysFont(SANS, max(10, h // 80))
 
+        if not self.auto:
+            if self.hud is None:
+                self.hud = Hud(w, h)
+            else:
+                self.hud.resize(w, h)
+
+    @property
+    def story(self) -> float:
+        return self.director.story
+
     def step(self, dt: float) -> None:
         if self.paused:
             return
 
-        self.t += dt
+        self.clock += dt
+        self.director.update(dt, self._read_hand())
+
+        for event in self.director.events:
+            if self.hud is not None:
+                self.hud.notify(event, self.clock, guided=not self.director.autoplay)
+
+        self.director.events.clear()
+
+        if self.hud is not None:
+            self.hud.update(dt, self.director.stage)
 
         if not self.dragging:
-            self.yaw += dt * self.spin
+            self.yaw += dt * self.director.yaw_velocity
 
-        self.snow.update(dt, self.t)
+        view = View.fit(*self.screen.get_size(), self.director.zoom)
+
+        if abs(view.scale - self.view.scale) > 0.5 or abs(view.cy - self.view.cy) > 0.5:
+            self.view = view
+            self.renderer.set_view(view)
+
+        self.snow.update(dt, self.clock)
+
+    def _read_hand(self) -> Controls:
+        controls = Controls()
+
+        if self.tracker is None:
+            return controls
+
+        swipe = 0
+
+        for sample in self.tracker.drain():
+            self.recognizer.aspect = self.tracker.aspect
+            self.gesture = self.recognizer.update(sample.time, sample.landmarks)
+            controls.spin += self.gesture.spin
+            swipe += self.gesture.swipe
+
+            if self.hud is not None:
+                self.hud.observe(self.gesture, sample.frame, self.clock, self.director.stage)
+
+        g = self.gesture
+
+        if g is not None and time.perf_counter() - g.time < STALE_GESTURE:
+            controls.omega = g.omega
+            controls.circling = g.circling
+            controls.pointing_down = g.pointing_down
+
+        controls.swipe = int(math.copysign(1, swipe)) if swipe else 0
+
+        return controls
 
     def render(self, surface: pygame.Surface | None = None) -> pygame.Surface:
         screen = surface or self.screen
-        t = self.t
+        t, clock = self.story, self.clock
+
         screen.blit(self.sky, (0, 0))
+        self.stars.draw(screen, clock, min(1.0, clock / 1.5))
+        self.renderer.draw(screen, t, clock, self.yaw, self.pitch)
+        self.renderer.draw_star(screen, t, clock, self.yaw, self.pitch)
+        self.title.draw(screen, self.renderer.atlas, t, clock)
 
-        self.stars.draw(screen, t, min(1.0, t / 1.5))
-        self.renderer.draw(screen, t, self.yaw, self.pitch)
-        self.renderer.draw_star(screen, t, self.yaw, self.pitch)
-        self.title.draw(screen, self.renderer.atlas, t)
+        if self.hud is not None:
+            self.hud.draw_scene(screen, self.renderer.glow, clock)
+
         self.bloom.apply(screen)
-
-        self.snow.draw(screen, min(1.0, t / 2.0))
+        self.snow.draw(screen, min(1.0, clock / 2.0))
         screen.blit(self.vignette, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
-        if t > tl.HINT:
-            k = min(1.0, (t - tl.HINT) / 2.0) * 0.55
-            img = self.hint_font.render(HINT, True, (int(140 * k), int(150 * k), int(175 * k)))
+        if self.hud is not None:
+            self.hud.draw(screen, self.director, self.tracker, clock)
+
+            if self.paused:
+                self.hud.draw_paused(screen)
+        elif t > tl.SIGNATURE + 2.4:
+            k = min(1.0, (t - tl.SIGNATURE - 2.4) / 2.0) * 0.55
+            img = self.hint_font.render(AUTO_HINT, True, (int(140 * k), int(150 * k), int(175 * k)))
             screen.blit(img, ((screen.get_width() - img.get_width()) // 2, screen.get_height() - img.get_height() - 10))
 
         return screen
@@ -106,6 +201,8 @@ class App:
                     return False
             elif key == pygame.K_SPACE:
                 self.paused = not self.paused
+            elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.director.play()
             elif key == pygame.K_r:
                 self.restart()
             elif key == pygame.K_f:
@@ -113,9 +210,9 @@ class App:
             elif key == pygame.K_s:
                 self._screenshot()
             elif key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
-                self.spin = min(2.0, self.spin + 0.15)
+                self.director.base_spin = min(2.0, self.director.base_spin + 0.15)
             elif key in (pygame.K_MINUS, pygame.K_KP_MINUS):
-                self.spin = max(-2.0, self.spin - 0.15)
+                self.director.base_spin = max(-2.0, self.director.base_spin - 0.15)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.dragging = True
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
@@ -125,12 +222,11 @@ class App:
             self.yaw += dx * 0.008
             self.pitch = min(0.6, max(0.02, self.pitch + dy * 0.004))
         elif event.type == pygame.MOUSEWHEEL:
-            self.zoom = min(1.5, max(0.6, self.zoom + event.y * 0.05))
-            self.view = View.fit(*self.screen.get_size(), self.zoom)
-            self.renderer.set_view(self.view)
+            self.director.zoom_by(event.y * 0.28)
         elif event.type == pygame.VIDEORESIZE and not self.fullscreen:
-            self.windowed_size = (max(420, event.w), max(520, event.h))
+            self.windowed_size = (max(520, event.w), max(520, event.h))
             self._open(self.windowed_size)
+
         return True
 
     def _toggle_fullscreen(self) -> None:
@@ -162,20 +258,24 @@ class App:
 
 def default_size() -> tuple[int, int]:
     try:
-        sizes = pygame.display.get_desktop_sizes()
-        h = int(sizes[0][1] * 0.86)
+        w, h = pygame.display.get_desktop_sizes()[0]
     except (pygame.error, IndexError):
-        h = 900
-    return int(h * 0.80), h
+        w, h = 1440, 900
+
+    height = int(h * 0.86)
+
+    return min(int(w * 0.92), int(height * 1.3)), height
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="xmas", description="3D Christmas tree made of characters.")
+    p = argparse.ArgumentParser(prog="xmas", description="3D Christmas tree made of characters, built with your hand.")
     p.add_argument("--message", default=MESSAGE, help="message shown below MERRY CHRISTMAS")
     p.add_argument("--signature", default=SIGNATURE, help="signature shown in the footer")
     p.add_argument("--fullscreen", action="store_true", help="start in fullscreen")
-    p.add_argument("--size", metavar="WxH", help="window size, e.g. 800x1000")
+    p.add_argument("--size", metavar="WxH", help="window size, e.g. 1200x900")
     p.add_argument("--seed", type=int, default=2026, help="tree random seed (default: %(default)s)")
+    p.add_argument("--camera", type=int, default=0, metavar="INDEX", help="camera to use (default: %(default)s)")
+    p.add_argument("--auto", action="store_true", help="play the timed show without the camera")
     p.add_argument(
         "--screenshot", nargs=2, metavar=("SECONDS", "FILE"), help="save the frame at SECONDS to FILE and exit"
     )
@@ -186,21 +286,26 @@ def main(argv: list[str] | None = None) -> int:
         os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
     pygame.init()
-    pygame.display.set_caption("Merry Christmas")
+    pygame.display.set_caption("Gesture Tree")
 
     size = tuple(int(v) for v in args.size.lower().split("x")) if args.size else default_size()
+    camera = None if args.auto or args.screenshot else args.camera
 
-    app = App(size, args.message, args.signature, args.seed, args.fullscreen)
+    app = App(size, args.message, args.signature, args.seed, args.fullscreen, camera)
 
-    if args.screenshot:
-        t_end, out = float(args.screenshot[0]), args.screenshot[1]
+    try:
+        if args.screenshot:
+            t_end, out = float(args.screenshot[0]), args.screenshot[1]
 
-        while app.t < t_end:
-            app.step(min(1 / 30, t_end - app.t))
+            while app.story < t_end:
+                app.step(min(1 / 30, t_end - app.story))
 
-        pygame.image.save(app.render(), out)
-        print(f"frame t={t_end}s saved to {out}")
-    else:
-        app.run()
-    pygame.quit()
+            pygame.image.save(app.render(), out)
+            print(f"frame t={t_end}s saved to {out}")
+        else:
+            app.run()
+    finally:
+        app.close()
+        pygame.quit()
+
     return 0

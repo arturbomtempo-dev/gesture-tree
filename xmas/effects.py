@@ -40,7 +40,7 @@ class Starfield:
     def draw(self, screen: pygame.Surface, t: float, fade: float) -> None:
         b = self.base * (0.55 + 0.45 * np.sin(t * self.speed + self.phase)) * fade
 
-        for x, y, s, k in zip(self.x.tolist(), self.y.tolist(), self.size.tolist(), b.tolist()):
+        for x, y, s, k in zip(self.x.tolist(), self.y.tolist(), self.size.tolist(), b.tolist(), strict=True):
             c = int(255 * k)
 
             if c < 8:
@@ -80,7 +80,7 @@ class Snowfall:
         self.x %= self.w
 
     def draw(self, screen: pygame.Surface, fade: float) -> None:
-        for x, y, d in zip(self.x.tolist(), self.y.tolist(), self.depth.tolist()):
+        for x, y, d in zip(self.x.tolist(), self.y.tolist(), self.depth.tolist(), strict=True):
             c = int((90 + 150 * d) * fade)
 
             if c < 6:

@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from xmas import timeline as tl
+from xmas.director import Controls, Director, Stage
+
+DT = 1 / 60
+GIFT_BIRTHS = tl.GIFTS.start + np.arange(7) * 0.34
+
+
+@pytest.fixture
+def director() -> Director:
+    return Director(GIFT_BIRTHS)
+
+
+def run(director: Director, seconds: float, **controls) -> None:
+    for _ in range(int(seconds / DT)):
+        director.update(DT, Controls(**controls))
+
+
+def circle(director: Director, seconds: float, turns_per_second: float = 1.0) -> None:
+    """Positive turns are clockwise on screen, like the gesture recognizer reports them."""
+    omega = math.tau * turns_per_second
+    run(director, seconds, spin=omega * DT, omega=omega, circling=True)
+
+
+def test_nothing_happens_without_gestures(director):
+    run(director, 5.0)
+
+    assert director.stage == Stage.INTRO
+    assert director.story == 0
+
+
+def test_circling_builds_the_tree_and_stops_at_the_gifts(director):
+    circle(director, 1.0)
+
+    assert director.stage == Stage.BUILD
+    assert 0 < director.build_progress < 1
+
+    circle(director, 12.0)
+    run(director, 3.0)
+
+    assert director.stage == Stage.GIFTS
+    assert director.story == pytest.approx(tl.BUILT)
+    assert "gifts" in director.events
+
+
+def test_building_pauses_when_the_finger_stops(director):
+    circle(director, 2.0)
+    run(director, 2.0)
+    paused_at = director.story
+    run(director, 2.0)
+
+    assert director.story == paused_at
+    assert director.stage == Stage.BUILD
+
+
+def test_gifts_wait_for_the_finger_to_point_down(director):
+    circle(director, 14.0)
+    run(director, 5.0)
+
+    assert director.stage == Stage.GIFTS
+    assert director.gift_progress == 0
+
+
+def test_pointing_down_drops_the_gifts_then_the_finale_plays(director):
+    circle(director, 14.0)
+    run(director, 0.25, pointing_down=True)
+    run(director, 1.0)
+
+    assert director.stage == Stage.GIFTS
+    assert 0 < director.gift_progress < 1
+
+    run(director, 3.0)
+
+    assert director.stage == Stage.FINALE
+
+    before = director.story
+    run(director, 2.0)
+
+    assert director.story == pytest.approx(before + 2.0, abs=DT)
+
+
+def test_swipes_zoom_within_limits(director):
+    director.update(DT, Controls(swipe=1))
+
+    assert director.zoom_target == pytest.approx(1.0 + Director.ZOOM_STEP)
+    assert director.events[-1] == "zoom_in"
+
+    for _ in range(20):
+        director.update(DT, Controls(swipe=-1))
+
+    assert director.zoom_target == Director.ZOOM_MIN
+    run(director, 2.0)
+    assert director.zoom == pytest.approx(Director.ZOOM_MIN, abs=1e-3)
+
+
+def test_circling_does_not_spin_the_tree_while_building(director):
+    circle(director, 3.0)
+
+    assert director.stage == Stage.BUILD
+    assert director.yaw_velocity == pytest.approx(Director.BASE_SPIN)
+
+
+def test_circling_spins_the_finished_tree_and_keeps_the_direction(director):
+    circle(director, 7.0)
+    run(director, 5.0)
+
+    assert director.stage == Stage.GIFTS
+
+    circle(director, 1.0, turns_per_second=-1.0)
+
+    assert director.yaw_velocity > 4.0
+
+    run(director, 5.0)
+
+    assert director.yaw_velocity == pytest.approx(Director.BASE_SPIN, abs=0.05)
+
+    circle(director, 1.0, turns_per_second=1.0)
+    run(director, 5.0)
+
+    assert director.yaw_velocity == pytest.approx(-Director.BASE_SPIN, abs=0.05)
+
+
+def test_autoplay_runs_the_whole_show(director):
+    director.play()
+    run(director, tl.SIGNATURE + 1.0)
+
+    assert director.stage == Stage.FINALE

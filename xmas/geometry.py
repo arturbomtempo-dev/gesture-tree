@@ -285,7 +285,7 @@ class SceneBuilder:
         cat = {k: np.concatenate([p[k] for p in self.parts]) for k in self.parts[0]}
         order = np.argsort(cat["birth"], kind="stable")
         cat = {k: v[order] for k, v in cat.items()}
-        centers, births, kinds, colors, params = zip(*self.groups)
+        centers, births, kinds, colors, params = zip(*self.groups, strict=True)
 
         return Cloud(
             **cat,

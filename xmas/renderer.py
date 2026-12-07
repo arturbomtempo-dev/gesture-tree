@@ -3,6 +3,9 @@
 Pipeline per frame (all vectorized with numpy):
   animate groups -> rotate -> project -> cull -> z-buffer per cell -> shade -> glyphs
 Bright things (bulbs, ornaments, the star) also get an additive glow sprite.
+
+Two clocks drive a frame: ``t`` is story time (what has been built so far) and
+``clock`` is wall time (twinkles, flicker and shimmer keep moving while the story waits).
 """
 
 from __future__ import annotations
@@ -68,7 +71,7 @@ class View:
     dist: float = 3.2
 
     @classmethod
-    def fit(cls, width: int, height: int, zoom: float = 1.0) -> "View":
+    def fit(cls, width: int, height: int, zoom: float = 1.0) -> View:
         ch = max(7, round(height / 92))
         cw = max(4, round(ch * 0.6))
         top, bottom = height * 0.045, height * 0.70
@@ -105,7 +108,7 @@ class GlyphAtlas:
         get, cw, ch = self.get, self.cw, self.ch
         seq = []
 
-        for key, c, r in zip(keys.tolist(), cols.tolist(), rows.tolist()):
+        for key, c, r in zip(keys.tolist(), cols.tolist(), rows.tolist(), strict=True):
             surf, ox, oy = get(key)
             seq.append((surf, (c * cw + ox, r * ch + oy)))
 
@@ -204,7 +207,7 @@ class Renderer:
 
         return np.stack([x, y, z2], axis=1)
 
-    def group_state(self, t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def group_state(self, t: float, clock: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Per-object animation: pop-in scale, falling offset and bulb brightness."""
         c = self.c
         age = t - c.g_birth
@@ -213,15 +216,15 @@ class Renderer:
         pops = (c.g_kind == ORNAMENT) | (c.g_kind == LIGHT)
         scale[pops] = np.maximum(0.0, _np_back(age[pops] / np.where(c.g_kind[pops] == LIGHT, 0.25, 0.45)))
         gifts = c.g_kind == GIFT
-        dy[gifts] = (1.0 - _np_bounce(age[gifts] / 0.85)) * 0.95
-        twinkle = 0.58 + 0.42 * np.sin(t * 2.4 + self.g_seed * math.tau)
-        chase = np.mod(c.g_param * 7.0 - t * 0.8, 1.0) < 0.1
+        dy[gifts] = (1.0 - _np_bounce(age[gifts] / tl.GIFT_FALL)) * 0.95
+        twinkle = 0.58 + 0.42 * np.sin(clock * 2.4 + self.g_seed * math.tau)
+        chase = np.mod(c.g_param * 7.0 - clock * 0.8, 1.0) < 0.1
         bright = np.where(chase, 1.25, twinkle)
         bright = np.where(age < 0.35, 1.6, bright)
 
         return scale.astype(np.float32), dy.astype(np.float32), bright.astype(np.float32)
 
-    def draw(self, screen: pygame.Surface, t: float, yaw: float, pitch: float) -> None:
+    def draw(self, screen: pygame.Surface, t: float, clock: float, yaw: float, pitch: float) -> None:
         c, v = self.c, self.view
         cam = self._camera(yaw, pitch)
         alive = int(np.searchsorted(c.birth, t, side="right"))
@@ -229,7 +232,7 @@ class Renderer:
         if alive == 0:
             return
 
-        g_scale, g_dy, g_bright = self.group_state(t)
+        g_scale, g_dy, g_bright = self.group_state(t, clock)
 
         grp = c.group[:alive]
         pos = c.g_center[grp] + c.local[:alive] * g_scale[grp, None]
@@ -255,12 +258,12 @@ class Renderer:
         hit_cells = np.nonzero(grid >= 0)[0]
         w = grid[hit_cells]
 
-        chars, rgb = self._shade(w, nrm[w], t, g_bright)
+        chars, rgb = self._shade(w, nrm[w], t, clock, g_bright)
 
         self.atlas.draw(screen, color_keys(chars, rgb), hit_cells % v.cols, hit_cells // v.cols)
         self._draw_glows(screen, t, cam, w, g_scale, g_dy, g_bright)
 
-    def _shade(self, w: np.ndarray, n: np.ndarray, t: float, g_bright: np.ndarray):
+    def _shade(self, w: np.ndarray, n: np.ndarray, t: float, clock: float, g_bright: np.ndarray):
         c = self.c
         kind = c.kind[w]
         base = c.color[w]
@@ -277,42 +280,42 @@ class Renderer:
         m = kind == NEEDLE
 
         if m.any():
-            l = (0.12 + lum[m]) * (0.8 + 0.3 * seed[m])
-            twinkle = np.mod(seed[m] * 97.0 + t * 0.15, 1.0) > 0.996
-            rgb[m] = base[m] * (l * 1.35)[:, None] + twinkle[:, None] * 0.5
-            ch = pick(RAMP_NEEDLE, l)
-            flip = (np.floor(t * (0.3 + seed[m] * 1.2) + seed[m] * 9).astype(np.int32)) & 1
+            level = (0.12 + lum[m]) * (0.8 + 0.3 * seed[m])
+            twinkle = np.mod(seed[m] * 97.0 + clock * 0.15, 1.0) > 0.996
+            rgb[m] = base[m] * (level * 1.35)[:, None] + twinkle[:, None] * 0.5
+            ch = pick(RAMP_NEEDLE, level)
+            flip = (np.floor(clock * (0.3 + seed[m] * 1.2) + seed[m] * 9).astype(np.int32)) & 1
             chars[m] = np.where(c.binary[w][m], BITS[flip], ch)
 
         for k, ramp in ((TRUNK, RAMP_TRUNK), (GIFT, RAMP_GIFT), (RIBBON, RAMP_RIBBON)):
             m = kind == k
 
             if m.any():
-                l = 0.25 + 0.75 * diff[m]
-                rgb[m] = base[m] * (l * 1.2)[:, None] + spec[m, None] * (0.35 if k == RIBBON else 0.1)
-                chars[m] = pick(ramp, l)
+                level = 0.25 + 0.75 * diff[m]
+                rgb[m] = base[m] * (level * 1.2)[:, None] + spec[m, None] * (0.35 if k == RIBBON else 0.1)
+                chars[m] = pick(ramp, level)
 
         m = kind == SNOW
 
         if m.any():
-            l = (0.55 + 0.45 * diff[m]) * (0.8 + 0.2 * seed[m])
-            sparkle = np.mod(seed[m] * 131.0 + t * 0.35, 1.0) > 0.985
-            rgb[m] = base[m] * l[:, None] + sparkle[:, None] * 0.6
-            chars[m] = np.where(sparkle, CI["*"], pick(RAMP_SNOW, l * seed[m] + 0.2))
+            level = (0.55 + 0.45 * diff[m]) * (0.8 + 0.2 * seed[m])
+            sparkle = np.mod(seed[m] * 131.0 + clock * 0.35, 1.0) > 0.985
+            rgb[m] = base[m] * level[:, None] + sparkle[:, None] * 0.6
+            chars[m] = np.where(sparkle, CI["*"], pick(RAMP_SNOW, level * seed[m] + 0.2))
 
         m = kind == TINSEL
 
         if m.any():
-            shimmer = 0.75 + 0.35 * np.sin(t * 5 + seed[m] * 40)
+            shimmer = 0.75 + 0.35 * np.sin(clock * 5 + seed[m] * 40)
             rgb[m] = base[m] * ((0.35 + 0.9 * diff[m]) * shimmer)[:, None] + spec[m, None] * 0.6
             chars[m] = CI["~"]
 
         m = kind == ORNAMENT
 
         if m.any():
-            l = 0.12 + 0.88 * diff[m]
-            rgb[m] = base[m] * (l * 1.15)[:, None] + spec[m, None] * 0.95
-            chars[m] = np.where(spec[m] > 0.45, CI["@"], pick(RAMP_ORNAMENT, l))
+            level = 0.12 + 0.88 * diff[m]
+            rgb[m] = base[m] * (level * 1.15)[:, None] + spec[m, None] * 0.95
+            chars[m] = np.where(spec[m] > 0.45, CI["@"], pick(RAMP_ORNAMENT, level))
 
         m = kind == LIGHT
 
@@ -328,7 +331,7 @@ class Renderer:
             k = (1 - age[fresh] / 0.45)[:, None]
             rgb[fresh] = rgb[fresh] * (1 - k) + FLASH * k * 1.1
             glitch = fresh & (age < 0.2)
-            chars[glitch] = BITS[(np.floor(t * 30 + seed[glitch] * 10).astype(np.int32)) & 1]
+            chars[glitch] = BITS[(np.floor(clock * 30 + seed[glitch] * 10).astype(np.int32)) & 1]
 
         return chars, rgb
 
@@ -344,7 +347,7 @@ class Renderer:
             centers[:, 1] += g_dy[lit]
             sx, sy, _ = self.project(centers, cam)
 
-            for g, x, y in zip(lit.tolist(), sx.tolist(), sy.tolist()):
+            for g, x, y in zip(lit.tolist(), sx.tolist(), sy.tolist(), strict=True):
                 col = c.g_color[g]
 
                 if c.g_kind[g] == LIGHT:
@@ -365,7 +368,7 @@ class Renderer:
 
             self.glow.draw(screen, sx[0], sy[0], rx, rx * 0.22, (0.25, 0.75, 0.6))
 
-    def draw_star(self, screen: pygame.Surface, t: float, yaw: float, pitch: float) -> None:
+    def draw_star(self, screen: pygame.Surface, t: float, clock: float, yaw: float, pitch: float) -> None:
         age = t - tl.STAR
 
         if age < 0:
@@ -376,7 +379,7 @@ class Renderer:
         sx, sy, _ = self.project(np.array([[0.0, STAR_Y, 0.0]]), cam)
         x0, y0 = float(sx[0]), float(sy[0])
         grow = tl.ease_out_back(age / 0.9)
-        pulse = 1.0 + 0.06 * math.sin(t * 3.0)
+        pulse = 1.0 + 0.06 * math.sin(clock * 3.0)
         R = v.scale * 0.085 * grow * pulse
         flash = max(0.0, 1.0 - age / 1.2) ** 2
 
@@ -384,7 +387,7 @@ class Renderer:
         self.glow.draw(screen, x0, y0, R * 1.8, R * 1.8, (0.7, 0.55, 0.25))
 
         for k in range(4):
-            a = t * 0.25 + k * math.pi / 4
+            a = clock * 0.25 + k * math.pi / 4
             L = R * (3.2 if k % 2 == 0 else 2.2)
             dx, dy = math.cos(a) * L, math.sin(a) * L
             pygame.draw.line(screen, (60, 48, 20), (x0 - dx, y0 - dy), (x0 + dx, y0 + dy), 1)
@@ -392,7 +395,7 @@ class Renderer:
         if R < 1:
             return
 
-        squash = max(0.35, abs(math.cos(t * 0.7)))
+        squash = max(0.35, abs(math.cos(clock * 0.7)))
         c0, c1 = int((x0 - R) // v.cw), int((x0 + R) // v.cw) + 1
         r0, r1 = int((y0 - R) // v.ch), int((y0 + R) // v.ch) + 1
         cs, rs = np.meshgrid(np.arange(c0, c1 + 1), np.arange(r0, r1 + 1))

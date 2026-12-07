@@ -1,4 +1,4 @@
-"""When each part of the show happens (seconds)."""
+"""When each part of the show happens, in seconds of story time."""
 
 from __future__ import annotations
 
@@ -21,11 +21,12 @@ TINSEL = Span(10.0, 12.6)
 LIGHTS = Span(11.0, 14.2)
 ORNAMENTS = Span(13.2, 16.6)
 STAR = 16.8
-GIFTS = Span(17.6, 20.6)
-TITLE = 21.0
-SUBTITLE = 23.6
-SIGNATURE = 26.6
-HINT = 29.0
+BUILT = 18.2
+GIFTS = Span(18.4, 21.4)
+GIFT_FALL = 0.85
+TITLE = 22.0
+SUBTITLE = 24.6
+SIGNATURE = 27.6
 
 
 def ease_out_back(t: float, k: float = 1.9) -> float:
