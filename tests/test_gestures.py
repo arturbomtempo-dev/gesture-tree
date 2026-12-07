@@ -404,3 +404,14 @@ def test_twirling_and_pointing_do_not_release():
     frames = run(Script().still((0.5, 0.45), 0.5).twirl(3.0).real())
 
     assert releases(frames) == []
+
+
+@pytest.mark.parametrize("clockwise", [True, False])
+def test_a_twirl_right_after_rest_is_recognized_within_a_third_of_a_second(clockwise):
+    script = Script().still((0.5, 0.45), 0.6)
+    began = script.t
+    frames = run(script.twirl(1.5, 2.0, clockwise=clockwise).samples)
+    started = next(f.time for f in frames if f.circling) - began
+
+    assert started < 0.36
+    assert all((f.omega > 0) == clockwise for f in frames if f.circling)

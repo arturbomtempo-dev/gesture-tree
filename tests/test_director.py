@@ -69,12 +69,34 @@ def test_opening_the_hand_plants_the_base_at_a_natural_pace(fresh):
     assert fresh.story == pytest.approx(tl.PLANTED)
 
 
-def test_twirling_waits_for_the_base_to_be_planted(fresh):
+def test_twirling_never_hurries_the_falling_drop(fresh):
     fresh.update(DT, Controls(release=(0.5, 0.5)))
-    circle(fresh, 1.0)
+    circle(fresh, tl.SEED.end - 2 * DT, turns_per_second=2.0)
 
-    assert fresh.target == tl.PLANTED
-    assert fresh.story == pytest.approx(1.0 + DT, abs=2 * DT)
+    assert fresh.story < tl.SEED.end
+
+
+def test_twirling_right_after_the_drop_lands_builds_without_waiting(fresh):
+    fresh.update(DT, Controls(release=(0.5, 0.5)))
+    run(fresh, tl.SEED.end + DT)
+    landed = fresh.story
+    circle(fresh, 1.0, turns_per_second=2.0)
+
+    assert fresh.story > tl.PLANTED
+    assert fresh.story - landed > 2.0 * 1.0
+
+
+def test_twirling_during_the_planting_keeps_growing_steadily(fresh):
+    fresh.update(DT, Controls(release=(0.5, 0.5)))
+    run(fresh, tl.SEED.end + DT)
+    steps = []
+
+    for _ in range(90):
+        before = fresh.story
+        fresh.update(DT, Controls(omega=math.tau * 2.0, circling=True))
+        steps.append(fresh.story - before)
+
+    assert min(steps[5:]) > 0.8 * max(steps[5:])
 
 
 def test_opening_the_hand_again_later_changes_nothing(director):
@@ -196,18 +218,29 @@ def test_the_mouse_wheel_still_zooms(director):
     assert director.zoom_target == pytest.approx(1.0 + Director.ZOOM_STEP)
 
 
-def test_circling_does_not_spin_the_tree_while_building(director):
-    circle(director, 2.0)
+def test_the_tree_turns_gently_with_the_finger_while_building(director):
+    circle(director, 2.0, turns_per_second=2.0)
 
     assert director.stage == Stage.BUILD
-    assert director.yaw_velocity == pytest.approx(Director.BASE_SPIN)
+    assert director.yaw_velocity == pytest.approx(Director.MAX_BUILD_SPIN, abs=0.02)
+
+    run(director, 3.0)
+
+    assert director.yaw_velocity == pytest.approx(Director.BASE_SPIN, abs=0.01)
 
 
-def test_the_twirl_sets_which_way_the_tree_idles_while_building(director):
-    circle(director, 2.0, turns_per_second=-1.0)
+def test_a_new_twirl_turns_the_tree_its_way_at_once(director):
+    circle(director, 0.5, turns_per_second=-1.0)
 
-    assert director.stage == Stage.BUILD
+    assert director.yaw_velocity < 0
+
+    run(director, 3.0)
+
     assert director.yaw_velocity == pytest.approx(-Director.BASE_SPIN, abs=0.01)
+
+    circle(director, 0.5, turns_per_second=1.0)
+
+    assert director.yaw_velocity > 0
 
 
 def test_building_takes_several_twirls_however_fast(director):
