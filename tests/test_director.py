@@ -122,18 +122,28 @@ def test_a_downward_swipe_does_nothing_before_the_tree_is_ready(director):
     assert director.stage == Stage.BUILD
 
 
-def test_swipes_zoom_within_limits(director):
-    director.update(DT, Controls(swipe=1))
+def test_stretching_the_hands_zooms_within_limits(director):
+    director.update(DT, Controls(zoom=1.2))
 
-    assert director.zoom_target == pytest.approx(1.0 + Director.ZOOM_STEP)
-    assert director.events[-1] == "zoom_in"
+    assert director.zoom_target == pytest.approx(1.2**Director.STRETCH_GAIN)
 
-    for _ in range(20):
-        director.update(DT, Controls(swipe=-1))
+    for _ in range(40):
+        director.update(DT, Controls(zoom=0.9))
 
     assert director.zoom_target == Director.ZOOM_MIN
     run(director, 2.0)
     assert director.zoom == pytest.approx(Director.ZOOM_MIN, abs=1e-3)
+
+    for _ in range(40):
+        director.update(DT, Controls(zoom=1.1))
+
+    assert director.zoom_target == Director.ZOOM_MAX
+
+
+def test_the_mouse_wheel_still_zooms(director):
+    director.zoom_by(1)
+
+    assert director.zoom_target == pytest.approx(1.0 + Director.ZOOM_STEP)
 
 
 def test_circling_does_not_spin_the_tree_while_building(director):

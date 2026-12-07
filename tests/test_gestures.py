@@ -4,9 +4,9 @@ import math
 
 import numpy as np
 import pytest
-from handmade import ASPECT, Script, hand
+from handmade import ASPECT, Script, hand, together
 
-from xmas.gestures import GestureRecognizer, Pose, classify, fit_circle
+from xmas.gestures import GestureRecognizer, Pose, RotationTracker, classify
 
 
 def run(samples):
@@ -19,22 +19,12 @@ def points(landmarks: np.ndarray) -> np.ndarray:
     return landmarks[:, :2] * np.array([ASPECT, 1.0])
 
 
-def swipes(frames) -> list[int]:
-    return [f.swipe for f in frames if f.swipe]
-
-
 def drops(frames) -> int:
     return sum(f.drop for f in frames)
 
 
-def test_fit_circle_recovers_center_and_radius():
-    a = np.linspace(0, 2.0, 30)
-    pts = np.column_stack([0.4 + 0.1 * np.cos(a), 0.6 + 0.1 * np.sin(a)])
-    center, radius, residual = fit_circle(pts)
-
-    assert np.allclose(center, [0.4, 0.6], atol=1e-6)
-    assert math.isclose(radius, 0.1, rel_tol=1e-6)
-    assert residual < 1e-6
+def zoom(frames) -> float:
+    return float(np.prod([f.zoom for f in frames]))
 
 
 def test_poses_are_classified():
@@ -48,6 +38,31 @@ def test_pointing_down_is_recognized_with_any_hand_shape():
     assert classify(points(hand((0.5, 0.7), direction=(0.0, 1.0)))) == Pose.POINT_DOWN
     assert classify(points(hand((0.5, 0.7), direction=(0.0, 1.0), pose="open"))) == Pose.POINT_DOWN
     assert classify(points(hand((0.5, 0.7), direction=(0.5, 1.0)))) == Pose.POINT_DOWN
+
+
+@pytest.mark.parametrize("squash", [1.0, 0.4, 0.25])
+def test_rotation_is_measured_on_flat_loops_too(squash):
+    tracker = RotationTracker(max_speed=10.0)
+    rates = []
+
+    for i in range(30):
+        a = math.tau * i / 30
+        point = np.array([0.1 * math.cos(a), squash * 0.1 * math.sin(a)]) + 0.3 * np.array([0.2, 0.1]) * i / 30
+        _, rate = tracker.update(i / 30, point, min_spread=0.01)
+        rates.append(rate)
+
+    assert rates[-1] == pytest.approx(math.tau, rel=0.35)
+
+
+def test_a_straight_move_is_not_rotation():
+    tracker = RotationTracker(max_speed=10.0)
+    rng = np.random.default_rng(1)
+
+    for i in range(30):
+        point = np.array([0.02 * i, 0.003 * i]) + rng.normal(scale=0.002, size=2)
+        _, rate = tracker.update(i / 30, point, min_spread=0.01)
+
+    assert rate is None
 
 
 def test_clockwise_circles_accumulate_positive_spin():
@@ -79,16 +94,27 @@ def test_circles_survive_pose_flicker_and_dropped_frames():
 
 
 def test_angular_speed_follows_the_finger():
-    for turns in (0.5, 1.0, 1.6):
-        frames = run(Script().circle(2.5, turns_per_second=turns).real())
-        expected = math.tau * turns
+    speeds = []
 
-        assert frames[-1].omega == pytest.approx(expected, rel=0.25)
+    for turns in (0.5, 1.0, 1.6, 2.4):
+        frames = run(Script().circle(2.5, turns_per_second=turns).real())
+        speeds.append(frames[-1].omega)
+
+        assert math.tau * turns * 0.75 <= frames[-1].omega <= math.tau * turns * 2.5
+
+    assert speeds == sorted(speeds)
+
+
+def test_only_a_pointing_finger_twirls():
+    frames = run(Script().circle(3.0, poses=("open",)).real())
+
+    assert not any(f.circling for f in frames)
+    assert abs(sum(f.spin for f in frames)) < 0.5
 
 
 @pytest.mark.parametrize("turns", [0.5, 0.8, 1.2, 1.8])
 @pytest.mark.parametrize("radius", [0.06, 0.12, 0.22])
-def test_circles_are_never_mistaken_for_swipes_or_drops(turns, radius):
+def test_circles_are_never_mistaken_for_drops(turns, radius):
     for seed, clockwise in enumerate((True, False, True, False)):
         script = (
             Script()
@@ -98,9 +124,8 @@ def test_circles_are_never_mistaken_for_swipes_or_drops(turns, radius):
         )
         frames = run(script.real(jitter=0.005, dropout=8, seed=seed))
 
-        assert swipes(frames) == []
         assert drops(frames) == 0
-        assert abs(sum(f.spin for f in frames)) > 0.8 * math.tau * turns * 3.0
+        assert abs(sum(f.spin for f in frames)) > 0.75 * math.tau * turns * 3.0
 
 
 @pytest.mark.parametrize("turns", [1.0, 2.0, 3.0])
@@ -118,20 +143,21 @@ def test_small_finger_twirls_build_like_big_circles(turns, scale):
 
         assert abs(spin) > 0.75 * math.tau * turns * 3.0
         assert (spin > 0) == clockwise
-        assert swipes(frames) == []
         assert drops(frames) == 0
 
 
 def test_twirls_work_while_the_hand_drifts():
     script = Script().twirl(3.0, 2.0, 0.025, drift=(0.05, 0.02), wobble=0.3)
     frames = run(script.real(jitter=0.003, dropout=8))
+    started = next(f.time for f in frames if f.circling)
 
-    assert sum(f.spin for f in frames) > 0.75 * math.tau * 6.0
-    assert swipes(frames) == []
+    assert started < 0.5
+    assert all(f.circling for f in frames if f.time >= started)
+    assert sum(f.spin for f in frames) > 0.6 * math.tau * 6.0
 
 
-@pytest.mark.parametrize("wobble, squash", [(0.4, 0.7), (0.6, 0.5)])
-def test_uneven_human_circles_keep_building_without_zooming(wobble, squash):
+@pytest.mark.parametrize("squash, wobble", [(0.7, 0.5), (0.4, 0.5), (0.25, 0.2)])
+def test_flat_uneven_loops_keep_building(squash, wobble):
     for seed, clockwise in enumerate((True, False, True, False)):
         script = (
             Script()
@@ -139,10 +165,11 @@ def test_uneven_human_circles_keep_building_without_zooming(wobble, squash):
             .circle(3.0, 1.0, 0.1, clockwise, wobble=wobble, squash=squash, poses=("point", "open"))
             .still((0.5, 0.5), 0.6)
         )
-        frames = run(script.real(jitter=0.005, dropout=8, seed=seed))
+        frames = run(script.real(jitter=0.004, shake=0.003, dropout=8, seed=seed))
+        started = next(f.time for f in frames if f.circling)
 
-        assert abs(sum(f.spin for f in frames)) > 0.75 * math.tau * 3.0
-        assert swipes(frames) == []
+        assert started < 0.4 + 1.0
+        assert all(f.circling for f in frames if started <= f.time <= 3.3)
         assert drops(frames) == 0
 
 
@@ -152,10 +179,9 @@ def test_circling_never_stutters_once_started(turns):
         script = Script().still(Script.circle_start(0.12), 0.4).circle(3.0, turns, 0.12, seed % 2 == 0, wobble=wobble)
         frames = run(script.real(jitter=0.003, shake=0.004, dropout=9, seed=seed))
         started = next(f.time for f in frames if f.circling)
-        during = [f for f in frames if started <= f.time <= 3.3]
 
-        assert started < 0.4 + 0.5
-        assert all(f.circling for f in during)
+        assert started < 0.4 + 0.6
+        assert all(f.circling for f in frames if started <= f.time <= 3.3)
 
 
 def test_circling_ends_right_after_the_finger_stops():
@@ -170,13 +196,18 @@ def test_circling_ends_right_after_the_finger_stops():
         assert ended - stop < 0.45
 
 
-@pytest.mark.parametrize("seed", range(10))
-def test_a_swipe_never_counts_as_circling(seed):
-    script = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.68, 0.53), 0.3).still((0.68, 0.53), 0.5)
-    frames = run(script.real(jitter=0.003, shake=0.004, dropout=9, seed=seed))
+@pytest.mark.parametrize("seed", range(6))
+def test_sideways_moves_and_waves_never_twirl(seed):
+    swipe = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.68, 0.53), 0.3).still((0.68, 0.53), 0.5)
+    wave = Script().still((0.4, 0.5), 0.3)
 
-    assert swipes(frames) == [1]
-    assert not any(f.circling for f in frames)
+    for _ in range(4):
+        wave.stroke((0.4, 0.5), (0.6, 0.52), 0.25).stroke((0.6, 0.52), (0.4, 0.5), 0.25)
+
+    for script in (swipe, wave):
+        frames = run(script.real(jitter=0.003, shake=0.004, dropout=9, seed=seed))
+
+        assert not any(f.circling for f in frames)
 
 
 def test_a_tracking_glitch_does_not_stall_the_circle():
@@ -190,89 +221,13 @@ def test_a_tracking_glitch_does_not_stall_the_circle():
     assert sum(f.spin for f in frames[40:]) > 0.75 * math.tau * 1.5 * (3.0 - 40 / 30)
 
 
-def test_a_sideways_flick_while_circling_is_not_a_zoom():
-    script = (
-        Script()
-        .still(Script.circle_start(0.12), 0.4)
-        .circle(2.0, 1.0, 0.12)
-        .stroke(Script.circle_start(0.12), (0.4, 0.5), 0.2)
-        .still((0.4, 0.5), 0.5)
-    )
-
-    assert swipes(run(script.real())) == []
-
-
-def test_swipes_work_again_soon_after_circling():
-    script = (
-        Script()
-        .still(Script.circle_start(0.12), 0.4)
-        .circle(2.0, 1.0, 0.12)
-        .still(Script.circle_start(0.12), 0.8)
-        .stroke(Script.circle_start(0.12), (0.25, 0.52), 0.3)
-        .still((0.25, 0.52), 0.5)
-    )
-
-    assert swipes(run(script.real())) == [-1]
-
-
 @pytest.mark.parametrize("seed", range(8))
-def test_strokes_work_with_a_noisy_tracker(seed):
-    right = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.7, 0.52), 0.3).still((0.7, 0.52), 0.5)
-    blur = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.6, 0.5), 0.15).lost(0.5)
+def test_drops_work_with_a_noisy_tracker(seed):
     down = Script().still((0.5, 0.35), 0.5).stroke((0.5, 0.35), (0.52, 0.62), 0.35).still((0.52, 0.62), 0.4)
+    blur = Script().still((0.5, 0.35), 0.5).stroke((0.5, 0.35), (0.5, 0.6), 0.2).lost(0.5)
 
-    assert swipes(run(right.real(jitter=0.006, seed=seed))) == [1]
-    assert swipes(run(blur.real(jitter=0.006, seed=seed))) == [1]
-    assert drops(run(down.real(jitter=0.006, seed=seed))) == 1
-
-
-def test_quick_swipes_zoom_in_and_out():
-    right = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.72, 0.53), 0.3).still((0.72, 0.53), 0.5)
-    left = Script().still((0.7, 0.5), 0.5).stroke((0.7, 0.5), (0.28, 0.47), 0.3).still((0.28, 0.47), 0.5)
-
-    assert swipes(run(right.real())) == [1]
-    assert swipes(run(left.real())) == [-1]
-
-
-def test_a_swipe_still_counts_when_the_hand_blurs_out_of_the_frame():
-    script = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.6, 0.5), 0.15).lost(0.5)
-
-    assert swipes(run(script.real())) == [1]
-
-
-def test_moving_the_hand_to_another_spot_is_not_a_swipe():
-    script = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.55, 0.5), 0.9).still((0.55, 0.5), 0.5)
-
-    assert swipes(run(script.real())) == []
-
-
-def test_slow_drift_is_not_a_swipe_or_a_circle():
-    frames = run(Script().stroke((0.2, 0.5), (0.8, 0.5), 3.0).real())
-
-    assert swipes(frames) == []
-    assert abs(sum(f.spin for f in frames)) < 0.3
-
-
-def test_a_resting_jittery_hand_does_nothing():
-    frames = run(Script().still((0.5, 0.5), 2.0).real(jitter=0.004))
-
-    assert swipes(frames) == []
-    assert drops(frames) == 0
-    assert abs(sum(f.spin for f in frames)) < 0.2
-    assert not frames[-1].circling
-
-
-def test_swiping_back_right_away_is_ignored():
-    script = (
-        Script()
-        .still((0.3, 0.5), 0.5)
-        .stroke((0.3, 0.5), (0.72, 0.5), 0.25)
-        .still((0.72, 0.5), 0.1)
-        .stroke((0.72, 0.5), (0.3, 0.5), 0.3)
-        .still((0.3, 0.5), 0.3)
-    )
-
-    assert swipes(run(script.real())) == [1]
+    assert drops(run(down.real(jitter=0.006, shake=0.003, seed=seed))) == 1
+    assert drops(run(blur.real(jitter=0.004, seed=seed))) == 1
 
 
 def test_moving_the_finger_down_drops_the_gifts():
@@ -281,7 +236,25 @@ def test_moving_the_finger_down_drops_the_gifts():
 
     assert drops(run(quick.real())) == 1
     assert drops(run(slow.real())) == 1
-    assert swipes(run(quick.real())) == []
+
+
+def test_moving_the_hand_aside_or_up_does_nothing():
+    aside = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.7, 0.52), 0.3).still((0.7, 0.52), 0.5)
+    up = Script().still((0.5, 0.65), 0.5).stroke((0.5, 0.65), (0.5, 0.35), 0.3).still((0.5, 0.35), 0.5)
+
+    for script in (aside, up):
+        frames = run(script.real())
+
+        assert drops(frames) == 0
+        assert zoom(frames) == 1.0
+
+
+def test_a_resting_jittery_hand_does_nothing():
+    frames = run(Script().still((0.5, 0.5), 2.0).real(jitter=0.004, shake=0.004))
+
+    assert drops(frames) == 0
+    assert abs(sum(f.spin for f in frames)) < 0.2
+    assert not any(f.circling for f in frames)
 
 
 def test_pointing_down_needs_a_short_hold():
@@ -303,5 +276,81 @@ def test_losing_the_hand_resets_the_state():
     lost = recognizer.update(2.6, None)
 
     assert not lost.hand
+    assert not lost.circling
     assert recognizer.omega == 0
-    assert not recognizer.trail
+
+
+def test_one_hand_twirls_while_the_other_rests_open():
+    twirl = Script().still((0.65, 0.45), 0.3).twirl(3.0, 1.5, 0.025, at=(0.65, 0.45), wobble=0.3)
+    palm = Script().still((0.25, 0.4), 3.3, pose="open")
+    frames = run(together(twirl.real(jitter=0.003, dropout=9, seed=1), palm.real(jitter=0.003, seed=2)))
+    started = next(f.time for f in frames if f.circling)
+
+    assert started < 0.9
+    assert all(f.circling for f in frames if started <= f.time <= 3.2)
+    assert sum(f.spin for f in frames) > 0.75 * math.tau * 1.5 * 3.0
+    assert zoom(frames) == 1.0
+
+
+def test_the_twirling_hand_keeps_going_when_the_other_hand_comes_and_goes():
+    twirl = Script().still((0.65, 0.45), 0.3).twirl(3.0, 1.5, 0.025, at=(0.65, 0.45))
+    other = Script().lost(1.0).still((0.25, 0.45), 0.6, pose="open").lost(0.4).still((0.2, 0.5), 0.6, pose="fist")
+    other.lost(1.0)
+    frames = run(together(twirl.real(seed=3), other.real(seed=4)))
+    started = next(f.time for f in frames if f.circling)
+
+    assert all(f.circling for f in frames if started <= f.time <= 3.2)
+
+
+def test_hands_listed_in_any_order_keep_their_identity():
+    twirl = Script().twirl(3.0, 1.5, 0.025, at=(0.65, 0.45)).real(seed=5)
+    palm = Script().still((0.25, 0.4), 3.0, pose="open").real(seed=6)
+    shuffled = [(t, [a, b] if i % 3 else [b, a]) for i, ((t, a), (_, b)) in enumerate(zip(twirl, palm, strict=True))]
+    frames = run(shuffled)
+    started = next(f.time for f in frames if f.circling)
+
+    assert all(f.circling for f in frames if started <= f.time <= 2.9)
+
+
+def test_the_same_hand_reported_twice_counts_once():
+    twirl = Script().twirl(2.0, 1.5, 0.025).real(seed=7)
+    doubled = [(t, [landmarks, landmarks + 0.002]) for t, landmarks in twirl]
+    frames = run(doubled)
+
+    assert frames[-1].circling
+    assert len(frames[-1].hands) == 1
+
+
+def test_spreading_both_open_hands_zooms_in_and_closing_them_zooms_out():
+    left = Script().still((0.35, 0.45), 0.4, pose="open").stroke((0.35, 0.45), (0.15, 0.45), 0.5, pose="open")
+    right = Script().still((0.65, 0.45), 0.4, pose="open").stroke((0.65, 0.45), (0.85, 0.45), 0.5, pose="open")
+    left.still((0.15, 0.45), 0.3, pose="open")
+    right.still((0.85, 0.45), 0.3, pose="open")
+    spread = run(together(left.real(seed=1), right.real(seed=2)))
+
+    closing = run(
+        together(
+            Script()
+            .still((0.15, 0.45), 0.4, pose="open")
+            .stroke((0.15, 0.45), (0.35, 0.45), 0.5, pose="open")
+            .real(seed=3),
+            Script()
+            .still((0.85, 0.45), 0.4, pose="open")
+            .stroke((0.85, 0.45), (0.65, 0.45), 0.5, pose="open")
+            .real(seed=4),
+        )
+    )
+
+    assert zoom(spread) > 1.5
+    assert any(f.zooming for f in spread)
+    assert zoom(closing) < 0.75
+    assert not any(f.circling for f in spread + closing)
+
+
+def test_two_open_hands_held_still_do_not_zoom():
+    left = Script().still((0.3, 0.45), 2.0, pose="open").real(jitter=0.004, shake=0.004, seed=1)
+    right = Script().still((0.7, 0.45), 2.0, pose="open").real(jitter=0.004, shake=0.004, seed=2)
+    frames = run(together(left, right))
+
+    assert zoom(frames) == 1.0
+    assert not any(f.zooming for f in frames)

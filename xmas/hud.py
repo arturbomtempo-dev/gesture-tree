@@ -35,8 +35,6 @@ TOASTS = {
     "build": ("Nice! Keep circling to grow the tree", ACCENT, 3.5),
     "gifts": ("The tree is ready! Swipe your finger down to drop the gifts", GOLD, 6.0),
     "finale": ("Merry Christmas! Keep circling to spin the tree", RED, 5.0),
-    "zoom_in": ("Zoom in", TEXT, 1.6),
-    "zoom_out": ("Zoom out", TEXT, 1.6),
 }
 GUIDANCE = {"build", "gifts", "finale"}
 
@@ -169,7 +167,7 @@ def _draw_icon(kind: str, size: int, color) -> pygame.Surface:
         _arrowhead(surf, color, (c, big * 0.86), (0, 1), head)
         pygame.draw.line(surf, color, (c - big * 0.22, big * 0.94), (c + big * 0.22, big * 0.94), width // 2)
 
-    elif kind == "swipe":
+    elif kind == "zoom":
         pygame.draw.line(surf, color, (big * 0.2, c), (big * 0.8, c), width)
         _arrowhead(surf, color, (big * 0.92, c), (1, 0), head)
         _arrowhead(surf, color, (big * 0.08, c), (-1, 0), head)
@@ -198,7 +196,6 @@ class Hud:
         self.toasts: list[tuple[str, tuple, float, float]] = []
         self.gesture: Gesture | None = None
         self.preview: pygame.Surface | None = None
-        self.last_swipe = (-math.inf, 0)
         self.last_drop = -math.inf
         self.intro = 1.0
         self.resize(width, height)
@@ -223,9 +220,6 @@ class Hud:
         if preview is not None:
             h, w = preview.shape[:2]
             self.preview = pygame.image.frombytes(preview.tobytes(), (w, h), "RGB")
-
-        if gesture.swipe:
-            self.last_swipe = (clock, gesture.swipe)
 
         if gesture.drop:
             self.last_drop = clock
@@ -304,7 +298,7 @@ class Hud:
         stage = director.stage
         built = stage in (Stage.GIFTS, Stage.FINALE)
         spinning = built and self.gesture is not None and self.gesture.circling
-        swiped = clock - self.last_swipe[0] < 1.2
+        zooming = self.gesture is not None and self.gesture.zooming
 
         if stage == Stage.GIFTS:
             down = "active"
@@ -329,10 +323,10 @@ class Hud:
                 director.gift_progress if stage == Stage.GIFTS else None,
             ),
             Step(
-                "swipe",
-                "Swipe sideways",
-                "A quick swipe right zooms in, left zooms out, anytime",
-                "active" if swiped else "ready",
+                "zoom",
+                "Stretch to zoom",
+                "Open both hands and move them apart or together, anytime",
+                "active" if zooming else "ready",
             ),
             Step(
                 "spin",
@@ -520,8 +514,8 @@ class Hud:
         if g is None or not g.hand:
             return "No hand", MUTED
 
-        if clock - self.last_swipe[0] < 0.8:
-            return ("Swipe right" if self.last_swipe[1] > 0 else "Swipe left"), TEXT
+        if g.zooming:
+            return "Zooming", TEXT
 
         if clock - self.last_drop < 0.8:
             return "Swipe down", GOLD
@@ -598,20 +592,24 @@ class Hud:
     def _draw_skeleton(self, surf: pygame.Surface, size: tuple[int, int]) -> None:
         g = self.gesture
 
-        if g is None or g.landmarks is None:
+        if g is None or not g.hands:
             return
 
         w, h = size
-        points = [(float(x) * w, float(y) * h) for x, y, _ in g.landmarks]
         line = max(1, round(self.u * 0.22))
+        tips = []
 
-        for a, b in CONNECTIONS:
-            pygame.draw.line(surf, (*ACCENT, 200), points[a], points[b], line)
+        for landmarks in g.hands:
+            points = [(float(x) * w, float(y) * h) for x, y, _ in landmarks]
+            tips.append(points[8])
 
-        for p in points:
-            pygame.draw.circle(surf, (255, 255, 255, 230), p, max(2, round(self.u * 0.32)))
+            for a, b in CONNECTIONS:
+                pygame.draw.line(surf, (*ACCENT, 200), points[a], points[b], line)
 
-        tip = points[8]
+            for p in points:
+                pygame.draw.circle(surf, (255, 255, 255, 230), p, max(2, round(self.u * 0.32)))
+
+        tip = tips[0]
         color = GOLD if g.pointing_down else ACCENT
         pygame.draw.circle(surf, color, tip, max(4, round(self.u * 0.7)))
         pygame.draw.circle(surf, color, tip, max(7, round(self.u * 1.3)), width=max(1, round(self.u * 0.2)))

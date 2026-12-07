@@ -1,21 +1,26 @@
-"""Turns hand landmarks into gestures: drawing circles, swiping sideways, swiping or pointing down.
+"""Turns hand landmarks into gestures: twirling the index finger, pointing or moving it down,
+and spreading both open hands apart or together.
 
-Landmarks follow the MediaPipe hand model (21 points, normalized to the camera frame,
-already mirrored like a selfie). Internally every distance is measured in units of the
-frame height, so circles stay round on a wide camera image.
+Landmarks follow the MediaPipe hand model (21 points per hand, normalized to the camera frame,
+already mirrored like a selfie). Internally every distance is measured in units of the frame
+height, so shapes stay true on a wide camera image.
 
-Real hands are noisy: the detected pose flickers, fast moves blur and the tracker drops
-frames. So circles only look at where the fingertip goes (any pose counts) and only long
-gaps reset the state.
+Up to two hands are followed, each with its own identity and its own recognizer, so one hand
+can twirl while the other rests or comes and goes without disturbing it.
 
-Swipes are judged as whole movements: from the moment the finger leaves rest until it stops
-(or blurs out of the frame). Only a short, fast, straight movement is a swipe or a drop. A
-circle never qualifies, however its speed changes along the way, because the movement bends
-or runs on for too long, and any movement made while circling is ignored.
+A real finger twirl does not draw a circle on camera: the fingertip goes towards and away from
+the lens half of the time, so the camera sees flat, uneven loops. Rotation is therefore
+measured around the center of the fingertip's own recent motion, after stretching that motion
+back into a round shape. Loops of any shape count, while straight moves, waves and a resting
+hand do not, and only a hand that points its index finger can twirl.
+
+A downward movement is judged as a whole, from the moment the finger leaves rest until it
+stops (or blurs out of the frame): only a short, straight movement drops the gifts.
 """
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections import deque
 from dataclasses import dataclass
@@ -40,6 +45,9 @@ class Pose(Enum):
 
 @dataclass(frozen=True)
 class Gesture:
+    """What the hands do at one moment. ``hands`` lists the landmarks of every visible hand,
+    the leading one (the one that twirls, or the last one that did) first."""
+
     time: float
     hand: bool = False
     pose: Pose = Pose.NONE
@@ -48,9 +56,10 @@ class Gesture:
     omega: float = 0.0
     circling: bool = False
     pointing_down: bool = False
-    swipe: int = 0
     drop: bool = False
-    landmarks: np.ndarray | None = None
+    zoom: float = 1.0
+    zooming: bool = False
+    hands: tuple[np.ndarray, ...] = ()
 
 
 class OneEuroFilter:
@@ -85,25 +94,6 @@ class OneEuroFilter:
         return self.value
 
 
-def fit_circle(points: np.ndarray) -> tuple[np.ndarray, float, float] | None:
-    """Least squares circle through the points: center, radius and RMS distance to the circle."""
-    mean = points.mean(axis=0)
-    p = points - mean
-    a = np.column_stack([p[:, 0], p[:, 1], np.ones(len(p))])
-    b = -(p**2).sum(axis=1)
-    (d, e, f), *_ = np.linalg.lstsq(a, b, rcond=None)
-    center = np.array([-d / 2, -e / 2])
-    r2 = float(center @ center - f)
-
-    if r2 <= 0:
-        return None
-
-    radius = math.sqrt(r2)
-    residual = float(np.sqrt(np.mean((np.linalg.norm(p - center, axis=1) - radius) ** 2)))
-
-    return center + mean, radius, residual
-
-
 def classify(points: np.ndarray) -> Pose:
     wrist = points[WRIST]
 
@@ -128,8 +118,8 @@ def classify(points: np.ndarray) -> Pose:
     return Pose.OPEN if others >= 2 else Pose.POINT
 
 
-def _wrap(angle: float) -> float:
-    return (angle + math.pi) % math.tau - math.pi
+def palm_center(points: np.ndarray) -> np.ndarray:
+    return points[list(PALM)].mean(axis=0)
 
 
 def headings(points: np.ndarray, segment: float) -> np.ndarray:
@@ -153,44 +143,46 @@ def heading_turn(points: np.ndarray, segment: float) -> float:
     return float(turned[-1] - turned[0]) if len(turned) >= 3 else 0.0
 
 
-class CircleTracker:
-    """Follows one 2D signal over time and measures how far it went around a circle.
+def round_center(shape: np.ndarray) -> np.ndarray:
+    """Center of the circle that best fits a roughly round path (least squares), or its mean
+    when no sensible circle fits."""
+    mean = shape.mean(axis=0)
+    p = shape - mean
+    a = np.column_stack([p[:, 0], p[:, 1], np.ones(len(p))])
+    (d, e, f), *_ = np.linalg.lstsq(a, -(p**2).sum(axis=1), rcond=None)
+    center = np.array([-d / 2, -e / 2])
+    r2 = float(center @ center - f)
 
-    A circle must fit the recent path, be swept in one direction (only moving steps count),
-    follow the fitted circle while it moves and turn its direction of travel along with the
-    arc, and keep bending right now: a "rest, then a fast straight move" path can fit a small
-    circle, but its latest stretch is straight. That rules out lines, jitter around a resting
-    point and swipes that start from rest. A jump
-    no finger can make between two frames (a tracking glitch, the hand changing shape) starts a
-    fresh trail, so it cannot spoil the next second of circling.
+    if r2 <= 0 or not 0.5 <= math.sqrt(r2) <= 4.0 or float(np.linalg.norm(center)) > 2.0 * math.sqrt(r2):
+        return mean
+
+    return center + mean
+
+
+class RotationTracker:
+    """How fast a 2D signal turns around the center of its own recent motion.
+
+    The recent path is centered and stretched along its principal axes into a round shape, so
+    a flat ellipse turns as evenly as a circle, and the angle is read around the circle that
+    best fits that shape (right even when the window holds only part of a slow turn). It counts
+    as rotation when the path is not a line, is large enough, turned mostly one way by a clear
+    amount, and its direction of travel turned along with it: a wave reverses instead.
     """
 
-    TRAIL_SECONDS = 1.0
-    MAX_RESIDUAL = 0.3
-    RATE_WINDOW = 0.15
-    CONSISTENCY = 0.7
-    HEADING_SHARE = 0.6
-    RECENT = 0.3
-    RECENT_SHARE = 0.4
-    REST_STEPS = 4
-    MAIN_SHARE = 0.6
+    WINDOW = 0.8
+    MIN_SPAN = 0.25
+    MIN_RATIO = 0.15
+    MIN_TURN = 1.6
+    CONSISTENCY = 0.45
+    RATE_WINDOW = 0.4
+    RATE_SEGMENT = 0.25
+    STALL = 0.15
+    HEADING_SEGMENT = 0.25
+    MAX_STEP = 1.4
+    HEADING_SHARE = 0.5
 
-    def __init__(
-        self,
-        min_radius: float,
-        max_radius: float,
-        min_step: float,
-        heading_segment: float,
-        max_turn_rate: float,
-        min_arc: float,
-        max_speed: float,
-    ) -> None:
-        self.min_radius, self.max_radius = min_radius, max_radius
-        self.min_arc = min_arc
+    def __init__(self, max_speed: float) -> None:
         self.max_speed = max_speed
-        self.min_step = min_step
-        self.heading_segment = heading_segment
-        self.max_turn_rate = max_turn_rate
         self.trail: deque[tuple[float, np.ndarray]] = deque()
         self.arc = 0.0
 
@@ -198,154 +190,78 @@ class CircleTracker:
         self.trail.clear()
         self.arc = 0.0
 
-    def update(self, time: float, point: np.ndarray) -> tuple[float, float | None]:
-        """Adds a sample. Returns the angle swept since the last one and the angular speed, when circling."""
+    def update(self, time: float, point: np.ndarray, min_spread: float) -> tuple[float, float | None]:
+        """Adds a sample. Returns the angle turned since the last one and the angular speed, when turning."""
         if self.trail:
             last_time, last_point = self.trail[-1]
-            jump = float(np.linalg.norm(point - last_point))
 
-            if jump > self.max_speed * max(time - last_time, 1 / 30):
+            if float(np.linalg.norm(point - last_point)) > self.max_speed * max(time - last_time, 1 / 30):
                 self.trail.clear()
 
         self.trail.append((time, point))
 
-        while self.trail and time - self.trail[0][0] > self.TRAIL_SECONDS:
+        while self.trail and time - self.trail[0][0] > self.WINDOW:
             self.trail.popleft()
 
         self.arc = 0.0
 
-        if len(self.trail) < 6 or self.trail[-1][0] - self.trail[0][0] < 0.2:
+        if len(self.trail) < 6 or self.trail[-1][0] - self.trail[0][0] < self.MIN_SPAN:
             return 0.0, None
 
-        times, points = self._moving_part()
-
-        if len(points) < 6 or times[-1] - times[0] < 0.2:
-            return 0.0, None
-
-        fit = fit_circle(points)
-
-        if fit is None:
-            return 0.0, None
-
-        center, radius, residual = fit
-        error = np.abs(np.linalg.norm(points - center, axis=1) - radius)
-        inliers = error <= max(2.5 * float(np.median(error)), self.min_step * 3)
-
-        if not inliers.all() and inliers.sum() >= 6 and inliers[-2:].all():
-            times, points = times[inliers], points[inliers]
-            fit = fit_circle(points)
-
-            if fit is None:
-                return 0.0, None
-
-            center, radius, residual = fit
-
-        if not (self.min_radius <= radius <= self.max_radius) or residual > self.MAX_RESIDUAL * radius:
-            return 0.0, None
-
-        offsets = points - center
-        angles = np.unwrap(np.arctan2(offsets[:, 1], offsets[:, 0]))
-        moved = np.linalg.norm(np.diff(points, axis=0), axis=1) >= self.min_step
-
-        if moved.sum() < 4:
-            return 0.0, None
-
-        turns = np.diff(angles)[moved]
-        turn_rates = np.abs(turns) / np.maximum(np.diff(times)[moved], 1e-3)
-        travel = float(np.abs(turns).sum())
-
-        if travel <= 0 or abs(float(turns.sum())) < self.CONSISTENCY * travel or turn_rates.max() > self.max_turn_rate:
-            return 0.0, None
-
-        path_error = np.abs(np.linalg.norm(offsets[1:][moved], axis=1) - radius)
-
-        if float(np.sqrt(np.mean(path_error**2))) > self.MAX_RESIDUAL * radius:
-            return 0.0, None
-
-        swept = float(turns.sum())
-        heading = heading_turn(points, min(self.heading_segment, 0.5 * radius))
-
-        if heading * swept <= 0 or abs(heading) < self.HEADING_SHARE * abs(swept):
-            return 0.0, None
-
-        if not self._bending(times, points, angles, min(self.heading_segment, 0.5 * radius)):
-            return 0.0, None
-
-        if not self._curved_throughout(points, angles, moved):
-            return 0.0, None
-
-        self.arc = abs(swept)
-
-        if self.arc < self.min_arc:
-            return 0.0, None
-
-        k = int(np.searchsorted(times, times[-1] - self.RATE_WINDOW))
-        k = min(k, len(times) - 2)
-        rate = float((angles[-1] - angles[k]) / max(1e-3, times[-1] - times[k]))
-        step = _wrap(float(angles[-1] - angles[-2]))
-
-        return (step if abs(step) < 1.5 else 0.0), rate
-
-    def _curved_throughout(self, points: np.ndarray, angles: np.ndarray, moved: np.ndarray) -> bool:
-        """Whether the stretch holding most of the distance travelled bends as much as it sweeps.
-        On a circle it does. A rest followed by a straight move can sweep a wide angle around a
-        nearby center while its long, fast part does not turn at all."""
-        steps = np.diff(points, axis=0)
-        lengths = np.linalg.norm(steps, axis=1)
-        total = float(lengths[moved].sum())
-
-        if total <= 0:
-            return False
-
-        share = np.cumsum(lengths[::-1])[::-1]
-        start = int(np.nonzero(share >= self.MAIN_SHARE * total)[0][-1])
-        tail = np.nonzero(moved[start:])[0] + start
-
-        if len(tail) < 3:
-            return False
-
-        swept = float(angles[tail[-1] + 1] - angles[tail[0]])
-        directions = np.unwrap(np.arctan2(steps[tail, 1], steps[tail, 0]))
-        bend = float(directions[-1] - directions[0])
-
-        return abs(swept) < 0.6 or (bend * swept > 0 and abs(bend) >= self.RECENT_SHARE * abs(swept))
-
-    def _moving_part(self) -> tuple[np.ndarray, np.ndarray]:
-        """The trail since the fingertip last rested, so the hand's stillness before a circle
-        does not blur the start of it."""
         times = np.array([t for t, _ in self.trail])
         points = np.array([p for _, p in self.trail])
-        still = np.linalg.norm(np.diff(points, axis=0), axis=1) < self.min_step
-        run = 0
+        offsets = points - points.mean(axis=0)
+        variances, axes = np.linalg.eigh(np.cov(offsets.T))
+        spread = np.sqrt(np.maximum(variances, 1e-12))
 
-        for i in range(len(still) - 1, -1, -1):
-            run = run + 1 if still[i] else 0
+        if spread[1] < min_spread or spread[0] < self.MIN_RATIO * spread[1]:
+            return 0.0, None
 
-            if run >= self.REST_STEPS:
-                start = i + self.REST_STEPS - 1
+        mirror = -1.0 if np.linalg.det(axes) < 0 else 1.0
+        shape = offsets @ axes / spread * np.array([1.0, mirror])
+        around = shape - round_center(shape)
+        angles = np.arctan2(around[:, 1], around[:, 0])
+        steps = (np.diff(angles) + math.pi) % math.tau - math.pi
+        steps[np.abs(steps) > self.MAX_STEP] = 0.0
+        turned = float(steps.sum())
+        travel = float(np.abs(steps).sum()) + self.MAX_STEP * float((steps == 0.0).sum())
 
-                return times[start:], points[start:]
+        if travel <= 0 or abs(turned) < self.CONSISTENCY * travel or abs(turned) < self.MIN_TURN:
+            return 0.0, None
 
-        return times, points
+        bend = heading_turn(shape, self.HEADING_SEGMENT)
 
-    def _bending(self, times: np.ndarray, points: np.ndarray, angles: np.ndarray, segment: float) -> bool:
-        """Whether the latest stretch of the path still turns along with the circle."""
-        recent = times >= times[-1] - self.RECENT
+        if bend * turned <= 0 or abs(bend) < self.HEADING_SHARE * abs(turned):
+            return 0.0, None
 
-        if recent.sum() < 3:
-            return True
+        self.arc = abs(turned)
 
-        turned = headings(points[recent], segment)
+        return float(steps[-1]), self._rate(times, shape, turned)
 
-        if len(turned) < 3:
-            steps = np.linalg.norm(np.diff(points[recent], axis=0), axis=1)
+    def _rate(self, times: np.ndarray, shape: np.ndarray, turned: float) -> float:
+        """Angular speed from how fast the direction of travel turns on the rounded path: along a
+        loop it turns once per lap, evenly once the loop is round, and needs no center."""
+        anchor, since, marks = shape[0], times[0], []
 
-            return float(steps.max()) < 0.5 * float(steps.sum())
+        for time, point in zip(times[1:], shape[1:], strict=True):
+            move = point - anchor
 
-        swept = float(angles[-1] - angles[recent][0])
-        bend = float(turned[-1] - turned[0])
+            if move @ move >= self.RATE_SEGMENT**2:
+                marks.append((0.5 * (since + time), math.atan2(move[1], move[0])))
+                anchor, since = point, time
 
-        return bend * swept > 0 and abs(bend) >= self.RECENT_SHARE * abs(swept)
+        recent = [(t, a) for t, a in marks if t >= times[-1] - self.RATE_WINDOW]
+
+        if marks and times[-1] - marks[-1][0] > self.STALL:
+            return 0.0
+
+        if len(recent) < 3:
+            return turned / max(1e-3, float(times[-1] - times[0]))
+
+        unwrapped = np.unwrap([a for _, a in recent])
+        rate = float(unwrapped[-1] - unwrapped[0]) / max(1e-3, recent[-1][0] - recent[0][0])
+
+        return math.copysign(abs(rate), turned)
 
 
 @dataclass
@@ -358,13 +274,27 @@ class Motion:
     spoiled: bool = False
 
 
-class GestureRecognizer:
-    """Two circle signals run side by side and the stronger one wins:
+@dataclass(frozen=True)
+class HandState:
+    hand: bool = False
+    pose: Pose = Pose.NONE
+    tip: np.ndarray | None = None
+    palm: np.ndarray | None = None
+    spin: float = 0.0
+    omega: float = 0.0
+    circling: bool = False
+    pointing_down: bool = False
+    drop: bool = False
+    open: bool = False
 
-    * sweep: the fingertip in the camera frame, for circles drawn with the whole hand or arm;
-    * twirl: the fingertip around the palm, in units of the hand size, for the small
-      natural twirl of the index finger. It ignores where the hand is and how far it is from
-      the camera, so a tiny twirl works as well as a big one.
+
+class HandRecognizer:
+    """Everything one hand does: twirls, pointing down and dropping movements.
+
+    Two rotation signals run side by side and the stronger one wins: the fingertip in the
+    camera frame (circles drawn with the hand) and the fingertip around the palm in units of
+    the hand size (the small twirl of the index finger, wherever the hand is and however far
+    from the camera).
     """
 
     LOST_AFTER = 0.35
@@ -372,9 +302,19 @@ class GestureRecognizer:
     KEEP_SPEED = 0.6
     SMOOTHING = 0.12
     STOPPING = 0.05
-    STILL_TIP = 0.15
-    STILL_TWIRL = 0.6
+    STILL_WINDOW = 0.3
+    STILL_TIP = 0.025
+    STILL_TWIRL = 0.1
+    NOW_WINDOW = 0.12
+    NOW_TIP = 0.006
+    NOW_TWIRL = 0.025
     HOLD = 0.25
+    ENTER_TIME = 0.1
+    SWEEP_SPREAD = 0.12
+    TWIRL_SPREAD = 0.06
+    POSE_SMOOTHING = 0.3
+    POINT_GATE = 0.25
+    OPEN_GATE = 0.6
     CIRCLE_GUARD = 0.6
     CANCEL_TURN = 1.0
     GUARD_TURN = 3.0
@@ -390,17 +330,11 @@ class GestureRecognizer:
     MAX_MOTION = 1.2
     STRAIGHTNESS = 0.8
     MAX_CURVE = 0.9
-    SWIPE_DISTANCE = 0.22
-    SWIPE_RATIO = 1.8
-    SWIPE_SPEED = 1.3
-    SWIPE_TIME = 0.7
     DROP_DISTANCE = 0.18
     DROP_RATIO = 1.4
     DROP_TIME = 1.1
     STROKE_SETTLE = 0.15
     BLUR_CONFIRM = 0.12
-    SWIPE_COOLDOWN = 0.5
-    SWIPE_REVERSE_COOLDOWN = 0.9
     DROP_COOLDOWN = 1.0
 
     POINT_DOWN_HOLD = 0.15
@@ -410,24 +344,8 @@ class GestureRecognizer:
         self.aspect = aspect
         self.filter = OneEuroFilter()
         self.twirl_filter = OneEuroFilter(min_cutoff=2.0, beta=3.0)
-        self.sweep = CircleTracker(
-            min_radius=0.025,
-            max_radius=0.5,
-            min_step=0.003,
-            heading_segment=0.015,
-            max_turn_rate=40.0,
-            min_arc=1.2,
-            max_speed=6.0,
-        )
-        self.twirl = CircleTracker(
-            min_radius=0.08,
-            max_radius=1.5,
-            min_step=0.015,
-            heading_segment=0.05,
-            max_turn_rate=60.0,
-            min_arc=1.2,
-            max_speed=20.0,
-        )
+        self.sweep = RotationTracker(max_speed=6.0)
+        self.twirl = RotationTracker(max_speed=20.0)
         self.reset()
 
     def reset(self) -> None:
@@ -437,10 +355,14 @@ class GestureRecognizer:
         self.twirl.clear()
         self.strokes: deque[tuple[float, np.ndarray]] = deque()
         self.hand_size: float | None = None
+        self.point_score = 0.0
+        self.open_score = 0.0
         self.omega = 0.0
         self.circling = False
         self.moving = False
         self.last_valid = -math.inf
+        self.valid_since: float | None = None
+        self.last_rate = -math.inf
         self.last_circle = -math.inf
         self.last_curve = -math.inf
         self.run_spin = 0.0
@@ -450,33 +372,28 @@ class GestureRecognizer:
         self.tracked_since: float | None = None
         self.down_score = 0.0
         self.pointing_down = False
-        self.last_swipe = (-math.inf, 0)
         self.last_drop = -math.inf
 
     @property
-    def trail(self) -> deque[tuple[float, np.ndarray]]:
-        return self.sweep.trail
+    def present(self) -> bool:
+        return self.tracked_since is not None
 
-    @property
-    def arc(self) -> float:
-        return max(self.sweep.arc, self.twirl.arc)
-
-    def update(self, time: float, landmarks: np.ndarray | None) -> Gesture:
+    def update(self, time: float, landmarks: np.ndarray | None) -> HandState:
         dt = 0.0 if self.last_time is None else max(0.0, time - self.last_time)
         self.last_time = time
 
         if landmarks is None:
             spin = self._coast(time, dt)
             self._follow(time, dt, None, self.moving)
-            swipe, drop = 0, False
+            drop = False
 
             if self.motion is not None and time - self.last_seen >= self.BLUR_CONFIRM:
-                swipe, drop = self._finish()
+                drop = self._finish()
 
             if time - self.last_seen > self.LOST_AFTER:
                 self._forget()
 
-            return Gesture(time, spin=spin, omega=self.omega, circling=self.circling, swipe=swipe, drop=drop)
+            return HandState(spin=spin, omega=self.omega, circling=self.circling, drop=drop)
 
         self.last_seen = time
         self.tracked_since = self.tracked_since if self.tracked_since is not None else time
@@ -484,8 +401,10 @@ class GestureRecognizer:
         points = landmarks[:, :2] * np.array([self.aspect, 1.0])
         pose = classify(points)
         tip = self.filter(time, points[INDEX[2]].astype(float))
+        size = float(np.linalg.norm(points[MIDDLE_KNUCKLE] - points[WRIST]))
+        self.hand_size = size if self.hand_size is None else self.hand_size + 0.1 * (size - self.hand_size)
 
-        self._update_pointing_down(pose, dt)
+        self._update_pose(pose, dt)
         self._remember(self.strokes, time, tip.copy(), self.HISTORY)
 
         if self.pointing_down:
@@ -506,21 +425,19 @@ class GestureRecognizer:
 
         self.moving = self._moving(time)
         self._follow(time, dt, rate, self.moving)
+        drop = self._strokes(time, tip)
 
-        swipe, drop = self._strokes(time, tip)
-
-        return Gesture(
-            time=time,
+        return HandState(
             hand=True,
             pose=pose,
-            cursor=(float(tip[0] / self.aspect), float(tip[1])),
+            tip=tip,
+            palm=palm_center(points),
             spin=spin,
             omega=self.omega,
             circling=self.circling,
             pointing_down=self.pointing_down,
-            swipe=swipe,
             drop=drop,
-            landmarks=landmarks,
+            open=self.open_score >= self.OPEN_GATE,
         )
 
     @staticmethod
@@ -537,6 +454,8 @@ class GestureRecognizer:
         self.twirl.clear()
         self.strokes.clear()
         self.hand_size = None
+        self.point_score = 0.0
+        self.open_score = 0.0
         self.omega = 0.0
         self.circling = False
         self.run_spin = 0.0
@@ -545,46 +464,7 @@ class GestureRecognizer:
         self.down_score = 0.0
         self.pointing_down = False
 
-    def _moving(self, time: float) -> bool:
-        """Whether the fingertip still moves, in the frame or around the palm."""
-        tip = self._speed(time)
-        recent = [(t, p) for t, p in self.twirl.trail if time - t <= self.SPEED_WINDOW]
-
-        if len(recent) >= 2 and recent[-1][0] > recent[0][0]:
-            twirl = float(np.linalg.norm(recent[-1][1] - recent[0][1])) / (recent[-1][0] - recent[0][0])
-        else:
-            twirl = 0.0
-
-        return not tip <= self.STILL_TIP or twirl > self.STILL_TWIRL
-
-    def _follow(self, time: float, dt: float, rate: float | None, moving: bool) -> None:
-        """Smooths the angular speed. A circle in progress holds its speed through short
-        detection gaps while the finger keeps moving, and needs a clear slowdown to end, so
-        building neither stutters nor runs on after the finger stops."""
-        if rate is not None:
-            self.last_valid = time
-            settle = self.SMOOTHING if moving else self.STOPPING
-            self.omega += (rate - self.omega) * (1.0 - math.exp(-dt / settle))
-        elif not (self.circling and moving and time - self.last_valid <= self.HOLD):
-            self.omega *= math.exp(-dt / (0.15 if moving else self.STOPPING))
-
-        if self.circling:
-            self.circling = abs(self.omega) > self.KEEP_SPEED
-        else:
-            self.circling = rate is not None and abs(self.omega) > self.CIRCLING_SPEED
-
-    def _coast(self, time: float, dt: float) -> float:
-        """Bridges short gaps in a running circle (a rejected fit, a dropped frame) at the last speed."""
-        if time - self.last_curve > self.RUN_GAP:
-            self.run_spin = 0.0
-            return 0.0
-
-        if abs(self.run_spin) < self.CANCEL_TURN or self.pointing_down:
-            return 0.0
-
-        return self.omega * dt
-
-    def _update_pointing_down(self, pose: Pose, dt: float) -> None:
+    def _update_pose(self, pose: Pose, dt: float) -> None:
         if pose == Pose.POINT_DOWN:
             self.down_score = min(1.0, self.down_score + dt / self.POINT_DOWN_HOLD)
         else:
@@ -595,19 +475,85 @@ class GestureRecognizer:
         elif self.down_score <= 0.0:
             self.pointing_down = False
 
-    def _circle_step(self, time: float, points: np.ndarray, tip: np.ndarray) -> tuple[float, float | None]:
-        size = float(np.linalg.norm(points[MIDDLE_KNUCKLE] - points[WRIST]))
-        self.hand_size = size if self.hand_size is None else self.hand_size + 0.1 * (size - self.hand_size)
-        relative = (points[INDEX[2]] - points[list(PALM)].mean(axis=0)) / max(self.hand_size, 1e-3)
-        twirl = self.twirl_filter(time, relative.astype(float))
+        k = 1.0 - math.exp(-dt / self.POSE_SMOOTHING) if dt > 0 else 0.5
+        self.point_score += ((pose == Pose.POINT) - self.point_score) * k
+        self.open_score += ((pose == Pose.OPEN) - self.open_score) * k
 
-        results = [self.sweep.update(time, tip), self.twirl.update(time, twirl)]
+    def _circle_step(self, time: float, points: np.ndarray, tip: np.ndarray) -> tuple[float, float | None]:
+        relative = (points[INDEX[2]] - palm_center(points)) / max(self.hand_size, 1e-3)
+        twirl = self.twirl_filter(time, relative.astype(float))
+        results = [
+            self.sweep.update(time, tip, self.SWEEP_SPREAD * self.hand_size),
+            self.twirl.update(time, twirl, self.TWIRL_SPREAD),
+        ]
+
+        if self.point_score < self.POINT_GATE:
+            return 0.0, None
+
         valid = [(step, rate) for step, rate in results if rate is not None]
 
         if not valid:
             return 0.0, None
 
         return max(valid, key=lambda result: abs(result[1]))
+
+    def _moving(self, time: float) -> bool:
+        """Whether the fingertip still moves, in the frame or around the palm: how far it has
+        been from where it is now, over a short while and right now. A loop slowing down at its
+        ends still counts, while a finger that really stopped settles within a moment."""
+
+        def reach(history: deque, seconds: float) -> float:
+            recent = [p for t, p in history if time - t <= seconds]
+
+            if len(recent) < 2:
+                return math.inf
+
+            return max(float(np.linalg.norm(p - recent[-1])) for p in recent)
+
+        def moves(history: deque, far: float, near: float) -> bool:
+            return reach(history, self.STILL_WINDOW) > far and reach(history, self.NOW_WINDOW) > near
+
+        return moves(self.strokes, self.STILL_TIP, self.NOW_TIP) or moves(
+            self.twirl.trail, self.STILL_TWIRL, self.NOW_TWIRL
+        )
+
+    def _follow(self, time: float, dt: float, rate: float | None, moving: bool) -> None:
+        """Smooths the angular speed. A twirl in progress holds its speed through short
+        detection gaps while the finger keeps moving, and needs a clear slowdown to end, so
+        building neither stutters nor runs on after the finger stops. A twirl only starts once
+        it has been seen for a moment, so a single odd frame never starts one."""
+        if rate is not None:
+            if self.valid_since is None or time - self.last_rate > self.HOLD:
+                self.valid_since = time
+
+            self.last_rate = time
+        elif time - self.last_rate > self.HOLD:
+            self.valid_since = None
+
+        if rate is not None and moving and rate != 0.0:
+            self.last_valid = time
+            self.omega += (rate - self.omega) * (1.0 - math.exp(-dt / self.SMOOTHING))
+        elif rate is not None:
+            self.omega *= math.exp(-dt / self.STOPPING)
+        elif not (self.circling and moving and time - self.last_valid <= self.HOLD):
+            self.omega *= math.exp(-dt / (0.15 if moving else self.STOPPING))
+
+        if self.circling:
+            self.circling = abs(self.omega) > self.KEEP_SPEED
+        else:
+            steady = self.valid_since is not None and time - self.valid_since >= self.ENTER_TIME
+            self.circling = rate is not None and steady and abs(self.omega) > self.CIRCLING_SPEED
+
+    def _coast(self, time: float, dt: float) -> float:
+        """Bridges short gaps in a running twirl (a rejected window, a dropped frame) at the last speed."""
+        if time - self.last_curve > self.RUN_GAP:
+            self.run_spin = 0.0
+            return 0.0
+
+        if abs(self.run_spin) < self.CANCEL_TURN or self.pointing_down:
+            return 0.0
+
+        return self.omega * dt
 
     def _speed(self, time: float) -> float:
         recent = [(t, p) for t, p in self.strokes if time - t <= self.SPEED_WINDOW]
@@ -617,7 +563,7 @@ class GestureRecognizer:
 
         return float(np.linalg.norm(recent[-1][1] - recent[0][1])) / (recent[-1][0] - recent[0][0])
 
-    def _strokes(self, time: float, tip: np.ndarray) -> tuple[int, bool]:
+    def _strokes(self, time: float, tip: np.ndarray) -> bool:
         speed = self._speed(time)
         blocked = (
             self.pointing_down
@@ -634,78 +580,237 @@ class GestureRecognizer:
                 onset = history[max(0, first - 1) :]
                 self.motion = Motion(onset[0][0], onset, speed, blocked)
 
-            return 0, False
+            return False
 
         motion = self.motion
         motion.points.append((time, tip.copy()))
         motion.spoiled = motion.spoiled or blocked or time - motion.since > self.MAX_MOTION
 
         if not math.isfinite(speed):
-            return 0, False
+            return False
 
         motion.peak = max(motion.peak, speed)
 
         if speed < min(self.STOP_SPEED, self.STOP_FRACTION * motion.peak):
             return self._finish()
 
-        return 0, False
+        return False
 
-    def _finish(self) -> tuple[int, bool]:
-        """Classifies a movement that just ended: a swipe, a drop or nothing."""
+    def _finish(self) -> bool:
+        """Judges a movement that just ended: a drop, or nothing."""
         motion, self.motion = self.motion, None
 
         if motion is None or motion.spoiled or len(motion.points) < 3:
-            return 0, False
+            return False
 
         times = np.array([t for t, _ in motion.points])
         points = np.array([p for _, p in motion.points])
         dx, dy = (float(v) for v in points[-1] - points[0])
         path = float(np.linalg.norm(np.diff(points, axis=0), axis=1).sum())
-        duration = float(times[-1] - times[0])
 
         if path <= 0 or math.hypot(dx, dy) < self.STRAIGHTNESS * path:
-            return 0, False
+            return False
 
         if abs(heading_turn(points, self.CURVE_SEGMENT)) > self.MAX_CURVE:
-            return 0, False
+            return False
 
-        if (
-            abs(dx) >= self.SWIPE_DISTANCE
-            and abs(dx) >= self.SWIPE_RATIO * abs(dy)
-            and motion.peak >= self.SWIPE_SPEED
-            and duration <= self.SWIPE_TIME
-        ):
-            return self._accept(times[-1], swipe=1 if dx > 0 else -1)
+        if dy < self.DROP_DISTANCE or dy < self.DROP_RATIO * abs(dx) or times[-1] - times[0] > self.DROP_TIME:
+            return False
 
-        if dy >= self.DROP_DISTANCE and dy >= self.DROP_RATIO * abs(dx) and duration <= self.DROP_TIME:
-            return self._accept(times[-1], drop=True)
+        if times[-1] - self.last_drop < self.DROP_COOLDOWN:
+            return False
 
-        return 0, False
-
-    def _accept(self, time: float, swipe: int = 0, drop: bool = False) -> tuple[int, bool]:
-        if drop:
-            if time - self.last_drop < self.DROP_COOLDOWN:
-                return 0, False
-
-            self.last_drop = time
-            self._clear_motion()
-
-            return 0, True
-
-        last_time, last_direction = self.last_swipe
-        cooldown = self.SWIPE_COOLDOWN if swipe == last_direction else self.SWIPE_REVERSE_COOLDOWN
-
-        if time - last_time < cooldown:
-            return 0, False
-
-        self.last_swipe = (time, swipe)
-        self._clear_motion()
-
-        return swipe, False
-
-    def _clear_motion(self) -> None:
-        self.motion = None
+        self.last_drop = float(times[-1])
         self.sweep.clear()
         self.twirl.clear()
         self.omega = 0.0
         self.circling = False
+
+        return True
+
+
+class GestureRecognizer:
+    """Follows up to two hands and combines what they do.
+
+    Detections are matched to hands by the position of the palm, so each hand keeps its own
+    history even when the tracker lists them in another order, misses one for a moment or
+    reports the same hand twice. Spreading both open hands apart zooms in, bringing them
+    together zooms out, like stretching the scene.
+    """
+
+    HANDS = 2
+    SAME_HAND = 0.5
+    NEW_HAND = 0.35
+    REPLACE = 1.5
+    UNMATCHED = 10.0
+    ZOOM_DEADZONE = 0.08
+    ZOOM_HOLD = 0.15
+    ZOOM_SMOOTHING = 0.5
+
+    def __init__(self, aspect: float = 4 / 3) -> None:
+        self._aspect = aspect
+        self.slots = [HandRecognizer(aspect) for _ in range(self.HANDS)]
+        self.reset()
+
+    @property
+    def aspect(self) -> float:
+        return self._aspect
+
+    @aspect.setter
+    def aspect(self, value: float) -> None:
+        self._aspect = value
+
+        for slot in self.slots:
+            slot.aspect = value
+
+    def reset(self) -> None:
+        for slot in self.slots:
+            slot.reset()
+
+        self.palms: list[np.ndarray | None] = [None] * self.HANDS
+        self.lead = 0
+        self.zoom_since: float | None = None
+        self.spread: float | None = None
+        self.anchor = 0.0
+        self.zooming = False
+
+    @property
+    def omega(self) -> float:
+        return self.slots[self.lead].omega
+
+    def update(self, time: float, hands: np.ndarray | list[np.ndarray] | None) -> Gesture:
+        detections = self._detections(hands)
+        assigned = self._assign(detections)
+        states = [slot.update(time, landmarks) for slot, landmarks in zip(self.slots, assigned, strict=True)]
+
+        for k, slot in enumerate(self.slots):
+            if not slot.present:
+                self.palms[k] = None
+
+        self._choose_lead(states)
+        zoom = self._zoom(time, states)
+        lead = states[self.lead]
+        visible = [k for k in [self.lead, *range(self.HANDS)] if assigned[k] is not None]
+        order = list(dict.fromkeys(visible))
+        cursor = None
+
+        if lead.tip is not None:
+            cursor = (float(lead.tip[0] / self._aspect), float(lead.tip[1]))
+
+        return Gesture(
+            time=time,
+            hand=bool(order),
+            pose=lead.pose,
+            cursor=cursor,
+            spin=lead.spin,
+            omega=lead.omega,
+            circling=lead.circling,
+            pointing_down=any(s.pointing_down for s in states),
+            drop=any(s.drop for s in states),
+            zoom=zoom,
+            zooming=self.zooming,
+            hands=tuple(assigned[k] for k in order),
+        )
+
+    def _detections(self, hands) -> list[np.ndarray]:
+        if hands is None:
+            return []
+
+        if isinstance(hands, np.ndarray) and hands.ndim == 2:
+            hands = [hands]
+
+        unique: list[np.ndarray] = []
+
+        for landmarks in hands:
+            points = landmarks[:, :2] * np.array([self._aspect, 1.0])
+            size = float(np.linalg.norm(points[MIDDLE_KNUCKLE] - points[WRIST]))
+            center = palm_center(points)
+            twin = any(
+                float(np.linalg.norm(center - palm_center(o[:, :2] * np.array([self._aspect, 1.0])))) < 0.5 * size
+                for o in unique
+            )
+
+            if not twin:
+                unique.append(landmarks)
+
+        return unique[: self.HANDS]
+
+    def _assign(self, detections: list[np.ndarray]) -> list[np.ndarray | None]:
+        """Matches detections to hands, keeping each hand where it was last seen. A detection far
+        from every known hand is a new hand: it takes a free place, or replaces a hand that is
+        no longer there, with a fresh history."""
+        centers = [palm_center(d[:, :2] * np.array([self._aspect, 1.0])) for d in detections]
+
+        def cost(k: int, center: np.ndarray) -> float:
+            last = self.palms[k]
+
+            if last is None:
+                return self.NEW_HAND
+
+            distance = float(np.linalg.norm(center - last))
+
+            return distance if distance < self.SAME_HAND else self.REPLACE
+
+        best: tuple[float, tuple[int | None, ...]] = (math.inf, ())
+
+        for choice in itertools.product([*range(self.HANDS), None], repeat=len(detections)):
+            taken = [k for k in choice if k is not None]
+
+            if len(taken) != len(set(taken)):
+                continue
+
+            total = sum(self.UNMATCHED if k is None else cost(k, centers[i]) for i, k in enumerate(choice))
+
+            if total < best[0]:
+                best = (total, choice)
+
+        out: list[np.ndarray | None] = [None] * self.HANDS
+
+        for i, k in enumerate(best[1]):
+            if k is None:
+                continue
+
+            last = self.palms[k]
+
+            if last is not None and float(np.linalg.norm(centers[i] - last)) >= self.SAME_HAND:
+                self.slots[k].reset()
+
+            out[k] = detections[i]
+            self.palms[k] = centers[i]
+
+        return out
+
+    def _choose_lead(self, states: list[HandState]) -> None:
+        circling = [k for k, s in enumerate(states) if s.circling]
+
+        if circling:
+            self.lead = max(circling, key=lambda k: abs(states[k].omega))
+        elif not states[self.lead].hand and not self.slots[self.lead].circling:
+            seen = [k for k, s in enumerate(states) if s.hand]
+
+            if seen:
+                self.lead = seen[0]
+
+    def _zoom(self, time: float, states: list[HandState]) -> float:
+        """Zoom factor since the last update while both open hands stretch the scene."""
+        ready = all(s.hand and s.open and not s.circling for s in states)
+
+        if not ready:
+            self.zoom_since, self.spread, self.zooming = None, None, False
+            return 1.0
+
+        distance = float(np.linalg.norm(states[0].palm - states[1].palm))
+
+        if self.zoom_since is None:
+            self.zoom_since, self.spread, self.anchor = time, distance, distance
+
+        previous = self.spread
+        self.spread += (distance - self.spread) * self.ZOOM_SMOOTHING
+
+        if not self.zooming:
+            stretched = abs(self.spread / max(self.anchor, 1e-3) - 1.0) >= self.ZOOM_DEADZONE
+            self.zooming = time - self.zoom_since >= self.ZOOM_HOLD and stretched
+
+            return 1.0
+
+        return self.spread / max(previous, 1e-3)

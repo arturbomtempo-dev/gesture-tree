@@ -7,7 +7,6 @@ With ``--auto`` (or when saving a screenshot) the original timed animation plays
 from __future__ import annotations
 
 import argparse
-import math
 import os
 import time
 from pathlib import Path
@@ -137,13 +136,13 @@ class App:
         if self.tracker is None:
             return controls
 
-        swipe = 0
+        zoom = 1.0
         drop = False
 
         for sample in self.tracker.drain():
             self.recognizer.aspect = self.tracker.aspect
-            self.gesture = self.recognizer.update(sample.time, sample.landmarks)
-            swipe += self.gesture.swipe
+            self.gesture = self.recognizer.update(sample.time, sample.hands)
+            zoom *= self.gesture.zoom
             drop = drop or self.gesture.drop
 
             if self.hud is not None:
@@ -156,7 +155,7 @@ class App:
             controls.circling = g.circling
             controls.pointing_down = g.pointing_down
 
-        controls.swipe = int(math.copysign(1, swipe)) if swipe else 0
+        controls.zoom = zoom
         controls.drop = drop
 
         return controls

@@ -1,8 +1,8 @@
 """Synthetic MediaPipe hands, so gestures can be tested without a camera.
 
 A ``Script`` records what a hand does over time (rest, stroke, circle, twirl the index finger,
-leave the frame) and
-can add the noise of a real tracker: landmark jitter, pose flicker and dropped frames.
+leave the frame) and can add the noise of a real tracker: landmark jitter, pose flicker and
+dropped frames. ``together`` shows several hands at once.
 """
 
 from __future__ import annotations
@@ -85,12 +85,13 @@ class Script:
 
         return self
 
-    def stroke(self, start: tuple[float, float], end: tuple[float, float], seconds: float) -> Script:
+    def stroke(self, start: tuple[float, float], end: tuple[float, float], seconds: float, **kwargs) -> Script:
         steps = max(1, round(seconds * FPS))
 
         for i, t in self._frames(seconds):
             k = ease((i + 1) / steps)
-            self.samples.append((t, hand((start[0] + (end[0] - start[0]) * k, start[1] + (end[1] - start[1]) * k))))
+            tip = (start[0] + (end[0] - start[0]) * k, start[1] + (end[1] - start[1]) * k)
+            self.samples.append((t, hand(tip, **kwargs)))
 
         return self
 
@@ -177,3 +178,13 @@ class Script:
             out.append((t, noisy))
 
         return out
+
+
+def together(*hands: list[tuple[float, np.ndarray | None]]) -> list[tuple[float, list[np.ndarray]]]:
+    """Several hands seen at once, as the tracker lists them: every visible hand of each frame."""
+    frames = []
+
+    for samples in zip(*hands, strict=False):
+        frames.append((samples[0][0], [landmarks for _, landmarks in samples if landmarks is not None]))
+
+    return frames

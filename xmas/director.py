@@ -1,12 +1,13 @@
-"""Drives the show from the user's hand: circles build the tree, a downward swipe (or pointing
-down) drops the gifts, sideways swipes zoom the camera and, once the tree is finished, circles
-spin it like a flywheel that keeps some momentum after the hand stops.
+"""Drives the show from the user's hands: twirling the index finger builds the tree, moving or
+pointing it down drops the gifts, stretching both open hands apart or together zooms, and, once
+the tree is finished, twirling spins it like a flywheel that keeps some momentum after the hand
+stops.
 
 The story has a playhead (what is on screen) and a target (where the gestures asked it to go).
-While building, the target grows every frame with the smoothed speed of the circling finger,
+While building, the target grows every frame with the smoothed speed of the twirling finger,
 so the tree grows at the pace of the hand and stops right after it. The playhead chases the
-target at a limited speed, so the build always looks smooth. Gifts
-overlap in the air, so pointing down releases all of them at once instead of pausing midway.
+target at a limited speed, so the build always looks smooth. Gifts overlap in the air, so
+pointing down releases all of them at once instead of pausing midway.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ class Controls:
     omega: float = 0.0
     circling: bool = False
     pointing_down: bool = False
-    swipe: int = 0
+    zoom: float = 1.0
     drop: bool = False
 
 
@@ -42,6 +43,7 @@ class Director:
     MAX_LEAD = 0.5
     ZOOM_STEP = 0.2
     ZOOM_MIN, ZOOM_MAX = 0.6, 1.6
+    STRETCH_GAIN = 0.7
     BASE_SPIN = 0.32
     SPIN_GAIN = 1.4
     MAX_SPIN = 9.0
@@ -101,12 +103,9 @@ class Director:
         if self.stage != stage:
             self.events.append(self.stage.value)
 
-        if controls.swipe:
-            before = self.zoom_target
-            self.zoom_by(controls.swipe)
-
-            if self.zoom_target != before:
-                self.events.append("zoom_in" if controls.swipe > 0 else "zoom_out")
+        if controls.zoom != 1.0:
+            stretched = self.zoom_target * controls.zoom**self.STRETCH_GAIN
+            self.zoom_target = min(self.ZOOM_MAX, max(self.ZOOM_MIN, stretched))
 
         self.zoom += (self.zoom_target - self.zoom) * (1.0 - math.exp(-dt * 6.0))
         self._spin(dt, controls)
