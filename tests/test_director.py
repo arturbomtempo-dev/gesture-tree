@@ -85,6 +85,23 @@ def test_pointing_down_drops_the_gifts_then_the_finale_plays(director):
     assert director.story == pytest.approx(before + 2.0, abs=DT)
 
 
+def test_a_downward_swipe_drops_the_gifts(director):
+    circle(director, 14.0)
+    director.update(DT, Controls(drop=True))
+    run(director, 4.0)
+
+    assert director.stage == Stage.FINALE
+
+
+def test_a_downward_swipe_does_nothing_before_the_tree_is_ready(director):
+    circle(director, 1.0)
+    before = director.target
+    director.update(DT, Controls(drop=True))
+
+    assert director.target == before
+    assert director.stage == Stage.BUILD
+
+
 def test_swipes_zoom_within_limits(director):
     director.update(DT, Controls(swipe=1))
 
@@ -114,14 +131,18 @@ def test_circling_spins_the_finished_tree_and_keeps_the_direction(director):
 
     circle(director, 1.0, turns_per_second=-1.0)
 
-    assert director.yaw_velocity > 4.0
+    assert director.yaw_velocity > 7.0
 
-    run(director, 5.0)
+    run(director, 1.0)
+
+    assert director.yaw_velocity > 3.0
+
+    run(director, 8.0)
 
     assert director.yaw_velocity == pytest.approx(Director.BASE_SPIN, abs=0.05)
 
     circle(director, 1.0, turns_per_second=1.0)
-    run(director, 5.0)
+    run(director, 8.0)
 
     assert director.yaw_velocity == pytest.approx(-Director.BASE_SPIN, abs=0.05)
 

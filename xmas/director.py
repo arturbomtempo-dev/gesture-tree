@@ -1,5 +1,6 @@
-"""Drives the show from the user's hand: circles build the tree, pointing down drops the gifts,
-swipes zoom the camera and, once the tree is finished, circles spin it.
+"""Drives the show from the user's hand: circles build the tree, a downward swipe (or pointing
+down) drops the gifts, sideways swipes zoom the camera and, once the tree is finished, circles
+spin it like a flywheel that keeps some momentum after the hand stops.
 
 The story has a playhead (what is on screen) and a target (where the gestures asked it to go).
 The playhead chases the target at a limited speed, so the build always looks smooth. Gifts
@@ -31,16 +32,20 @@ class Controls:
     circling: bool = False
     pointing_down: bool = False
     swipe: int = 0
+    drop: bool = False
 
 
 class Director:
-    BUILD_TURNS = 5.0
-    BUILD_RATE = 3.2
-    MAX_LEAD = 1.5
-    ZOOM_STEP = 0.18
-    ZOOM_MIN, ZOOM_MAX = 0.6, 1.5
+    BUILD_TURNS = 3.5
+    BUILD_RATE = 4.0
+    MAX_LEAD = 2.0
+    ZOOM_STEP = 0.2
+    ZOOM_MIN, ZOOM_MAX = 0.6, 1.6
     BASE_SPIN = 0.32
-    MAX_SPIN = 6.0
+    SPIN_GAIN = 1.4
+    MAX_SPIN = 9.0
+    GRIP_RATE = 10.0
+    COAST_RATE = 0.8
 
     def __init__(self, gift_births: np.ndarray) -> None:
         self.gift_births = np.sort(np.asarray(gift_births, float))
@@ -116,18 +121,18 @@ class Director:
                 self.target = min(tl.BUILT, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
             return
 
-        if controls.pointing_down:
+        if controls.pointing_down or controls.drop:
             self.target = self.gifts_done
 
     def _spin(self, dt: float, controls: Controls) -> None:
         built = self.stage in (Stage.GIFTS, Stage.FINALE)
 
         if built and controls.circling:
-            goal = max(-self.MAX_SPIN, min(self.MAX_SPIN, -controls.omega * 0.9))
+            goal = max(-self.MAX_SPIN, min(self.MAX_SPIN, -controls.omega * self.SPIN_GAIN))
             self.base_spin = math.copysign(self.BASE_SPIN, goal)
-            rate = 8.0
+            rate = self.GRIP_RATE
         else:
             goal = self.base_spin
-            rate = 1.5
+            rate = self.COAST_RATE
 
         self.yaw_velocity += (goal - self.yaw_velocity) * (1.0 - math.exp(-dt * rate))

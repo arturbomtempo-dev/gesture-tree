@@ -138,12 +138,14 @@ class App:
             return controls
 
         swipe = 0
+        drop = False
 
         for sample in self.tracker.drain():
             self.recognizer.aspect = self.tracker.aspect
             self.gesture = self.recognizer.update(sample.time, sample.landmarks)
             controls.spin += self.gesture.spin
             swipe += self.gesture.swipe
+            drop = drop or self.gesture.drop
 
             if self.hud is not None:
                 self.hud.observe(self.gesture, sample.frame, self.clock, self.director.stage)
@@ -156,6 +158,7 @@ class App:
             controls.pointing_down = g.pointing_down
 
         controls.swipe = int(math.copysign(1, swipe)) if swipe else 0
+        controls.drop = drop
 
         return controls
 

@@ -33,7 +33,7 @@ HINT = (
 
 TOASTS = {
     "build": ("Nice! Keep circling to grow the tree", ACCENT, 3.5),
-    "gifts": ("The tree is ready! Point your finger down to drop the gifts", GOLD, 6.0),
+    "gifts": ("The tree is ready! Swipe your finger down to drop the gifts", GOLD, 6.0),
     "finale": ("Merry Christmas! Keep circling to spin the tree", RED, 5.0),
     "zoom_in": ("Zoom in", TEXT, 1.6),
     "zoom_out": ("Zoom out", TEXT, 1.6),
@@ -199,6 +199,7 @@ class Hud:
         self.gesture: Gesture | None = None
         self.preview: pygame.Surface | None = None
         self.last_swipe = (-math.inf, 0)
+        self.last_drop = -math.inf
         self.intro = 1.0
         self.resize(width, height)
 
@@ -225,6 +226,9 @@ class Hud:
 
         if gesture.swipe:
             self.last_swipe = (clock, gesture.swipe)
+
+        if gesture.drop:
+            self.last_drop = clock
 
         if gesture.hand and gesture.cursor is not None:
             built = stage in (Stage.GIFTS, Stage.FINALE)
@@ -319,15 +323,15 @@ class Hud:
             ),
             Step(
                 "down",
-                "Point down",
-                "Point your index finger down to drop the gifts",
+                "Swipe down",
+                "Move your finger down (or point it down) to drop the gifts",
                 down,
                 director.gift_progress if stage == Stage.GIFTS else None,
             ),
             Step(
                 "swipe",
                 "Swipe sideways",
-                "Swipe right to zoom in and left to zoom out, anytime",
+                "A quick swipe right zooms in, left zooms out, anytime",
                 "active" if swiped else "ready",
             ),
             Step(
@@ -518,6 +522,9 @@ class Hud:
 
         if clock - self.last_swipe[0] < 0.8:
             return ("Swipe right" if self.last_swipe[1] > 0 else "Swipe left"), TEXT
+
+        if clock - self.last_drop < 0.8:
+            return "Swipe down", GOLD
 
         if g.pointing_down:
             return "Pointing down", GOLD
