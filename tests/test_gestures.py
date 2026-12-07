@@ -146,6 +146,39 @@ def test_uneven_human_circles_keep_building_without_zooming(wobble, squash):
         assert drops(frames) == 0
 
 
+@pytest.mark.parametrize("turns", [0.7, 1.0, 1.5])
+def test_circling_never_stutters_once_started(turns):
+    for seed, wobble in enumerate((0.0, 0.4, 0.6)):
+        script = Script().still(Script.circle_start(0.12), 0.4).circle(3.0, turns, 0.12, seed % 2 == 0, wobble=wobble)
+        frames = run(script.real(jitter=0.003, shake=0.004, dropout=9, seed=seed))
+        started = next(f.time for f in frames if f.circling)
+        during = [f for f in frames if started <= f.time <= 3.3]
+
+        assert started < 0.4 + 0.5
+        assert all(f.circling for f in during)
+
+
+def test_circling_ends_right_after_the_finger_stops():
+    for seed in range(6):
+        script = Script().still(Script.circle_start(0.12), 0.4).circle(2.0, 1.0, 0.12, seed % 2 == 0)
+        stop = script.t
+        tip = script.samples[-1][1][8, :2]
+        script.still((float(tip[0]), float(tip[1])), 1.0)
+        frames = run(script.real(jitter=0.003, shake=0.004, seed=seed))
+        ended = next(f.time for f in frames if f.time > stop and not f.circling)
+
+        assert ended - stop < 0.45
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_a_swipe_never_counts_as_circling(seed):
+    script = Script().still((0.3, 0.5), 0.5).stroke((0.3, 0.5), (0.68, 0.53), 0.3).still((0.68, 0.53), 0.5)
+    frames = run(script.real(jitter=0.003, shake=0.004, dropout=9, seed=seed))
+
+    assert swipes(frames) == [1]
+    assert not any(f.circling for f in frames)
+
+
 def test_a_tracking_glitch_does_not_stall_the_circle():
     samples = Script().twirl(3.0, 1.5, 0.025).real(jitter=0.003)
     t, landmarks = samples[40]

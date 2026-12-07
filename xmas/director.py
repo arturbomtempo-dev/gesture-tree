@@ -3,7 +3,9 @@ down) drops the gifts, sideways swipes zoom the camera and, once the tree is fin
 spin it like a flywheel that keeps some momentum after the hand stops.
 
 The story has a playhead (what is on screen) and a target (where the gestures asked it to go).
-The playhead chases the target at a limited speed, so the build always looks smooth. Gifts
+While building, the target grows every frame with the smoothed speed of the circling finger,
+so the tree grows at the pace of the hand and stops right after it. The playhead chases the
+target at a limited speed, so the build always looks smooth. Gifts
 overlap in the air, so pointing down releases all of them at once instead of pausing midway.
 """
 
@@ -27,7 +29,6 @@ class Stage(Enum):
 
 @dataclass
 class Controls:
-    spin: float = 0.0
     omega: float = 0.0
     circling: bool = False
     pointing_down: bool = False
@@ -37,8 +38,8 @@ class Controls:
 
 class Director:
     BUILD_TURNS = 3.0
-    BUILD_RATE = 6.0
-    MAX_LEAD = 3.0
+    BUILD_RATE = 10.0
+    MAX_LEAD = 0.5
     ZOOM_STEP = 0.2
     ZOOM_MIN, ZOOM_MAX = 0.6, 1.6
     BASE_SPIN = 0.32
@@ -116,8 +117,8 @@ class Director:
             return
 
         if stage in (Stage.INTRO, Stage.BUILD):
-            if controls.spin:
-                gain = abs(controls.spin) * tl.BUILT / (self.BUILD_TURNS * math.tau)
+            if controls.circling:
+                gain = abs(controls.omega) * dt * tl.BUILT / (self.BUILD_TURNS * math.tau)
                 self.target = min(tl.BUILT, self.story + self.MAX_LEAD, max(self.target, self.story) + gain)
             return
 

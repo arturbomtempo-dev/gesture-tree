@@ -153,18 +153,27 @@ class Script:
 
         return self
 
-    def real(self, jitter: float = 0.003, dropout: int = 0, seed: int = 7) -> list[tuple[float, np.ndarray | None]]:
-        """The samples as a real tracker would deliver them: jittery and with missing frames."""
+    def real(
+        self, jitter: float = 0.003, dropout: int = 0, seed: int = 7, shake: float = 0.0
+    ) -> list[tuple[float, np.ndarray | None]]:
+        """The samples as a real tracker would deliver them: jittery and with missing frames.
+
+        ``jitter`` moves every landmark on its own, ``shake`` wobbles the whole hand slowly
+        like a real tracker (and a real arm) does.
+        """
         rng = np.random.default_rng(seed)
+        drift = np.zeros(2)
         out = []
 
         for i, (t, landmarks) in enumerate(self.samples):
+            drift = 0.8 * drift + rng.normal(scale=shake, size=2) if shake else drift
+
             if landmarks is None or (dropout and i % dropout == dropout - 1):
                 out.append((t, None))
                 continue
 
             noisy = landmarks.copy()
-            noisy[:, :2] += rng.normal(scale=jitter, size=(21, 2))
+            noisy[:, :2] += drift + rng.normal(scale=jitter, size=(21, 2))
             out.append((t, noisy))
 
         return out

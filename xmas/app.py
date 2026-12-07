@@ -143,7 +143,6 @@ class App:
         for sample in self.tracker.drain():
             self.recognizer.aspect = self.tracker.aspect
             self.gesture = self.recognizer.update(sample.time, sample.landmarks)
-            controls.spin += self.gesture.spin
             swipe += self.gesture.swipe
             drop = drop or self.gesture.drop
 

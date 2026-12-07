@@ -25,7 +25,7 @@ def run(director: Director, seconds: float, **controls) -> None:
 def circle(director: Director, seconds: float, turns_per_second: float = 1.0) -> None:
     """Positive turns are clockwise on screen, like the gesture recognizer reports them."""
     omega = math.tau * turns_per_second
-    run(director, seconds, spin=omega * DT, omega=omega, circling=True)
+    run(director, seconds, omega=omega, circling=abs(omega) > 1.2)
 
 
 def test_nothing_happens_without_gestures(director):
@@ -47,6 +47,26 @@ def test_circling_builds_the_tree_and_stops_at_the_gifts(director):
     assert director.stage == Stage.GIFTS
     assert director.story == pytest.approx(tl.BUILT)
     assert "gifts" in director.events
+
+
+def test_the_tree_grows_steadily_with_the_finger(director):
+    steps = []
+
+    for _ in range(60):
+        before = director.story
+        director.update(DT, Controls(omega=math.tau, circling=True))
+        steps.append(director.story - before)
+
+    assert min(steps[10:]) == pytest.approx(max(steps[10:]), rel=0.05)
+    assert sum(steps) == pytest.approx(tl.BUILT / Director.BUILD_TURNS, rel=0.15)
+
+
+def test_the_tree_stops_right_after_the_finger(director):
+    circle(director, 2.0)
+    stopped_at = director.story
+    run(director, 1.0)
+
+    assert director.story - stopped_at <= Director.MAX_LEAD + 1e-9
 
 
 def test_building_pauses_when_the_finger_stops(director):
@@ -117,7 +137,7 @@ def test_swipes_zoom_within_limits(director):
 
 
 def test_circling_does_not_spin_the_tree_while_building(director):
-    circle(director, 3.0)
+    circle(director, 2.0)
 
     assert director.stage == Stage.BUILD
     assert director.yaw_velocity == pytest.approx(Director.BASE_SPIN)
