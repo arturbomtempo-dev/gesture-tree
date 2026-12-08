@@ -1,5 +1,5 @@
-"""Turns hand landmarks into gestures: opening the hand, twirling the index finger, touching the
-thumb with the middle finger, pointing or moving the finger down, spreading both open hands apart or together, and
+"""Turns hand landmarks into gestures: opening the hand, twirling the index finger, pinching the
+thumb and index finger together, pointing or moving the finger down, spreading both open hands apart or together, and
 moving a closed hand up or down.
 
 Landmarks follow the MediaPipe hand model (21 points per hand, normalized to the camera frame,
@@ -19,10 +19,10 @@ Opening the hand is a single moment: the hand turns open (or shows up open) and 
 for a breath. It fires once and fires again only after the hand closed in between, so a hand
 that simply stays open, or waves, never repeats it.
 
-Touching the tip of the thumb with the tip of the middle finger is a
-single moment too: it fires as soon as the fingertips meet, and again only after they parted.
-The ring or little finger left uncurled is what tells it apart from pointing or a fist, where
-the thumb also rests on the folded middle finger.
+Pinching the tips of the thumb and index finger together, the other fingers up as in an OK
+sign, is a single moment too: it fires as soon as the fingertips meet, and again only after they
+parted. The fingers left up are what tell it apart from a fist, where the thumb also rests on
+the index finger.
 
 Moving a closed hand up or down tilts the view, as if grabbing the scene, at the pace of the
 hand once it has clearly moved. Opening or pointing the hand lets go of it at once, so the hand
@@ -45,7 +45,6 @@ import numpy as np
 WRIST = 0
 THUMB_TIP = 4
 MIDDLE_KNUCKLE = 9
-MIDDLE_TIP = 12
 PALM = (0, 5, 9, 13, 17)
 INDEX = (5, 6, 8)
 OTHER_FINGERS = ((9, 10, 12), (13, 14, 16), (17, 18, 20))
@@ -74,7 +73,7 @@ class Gesture:
     pointing_down: bool = False
     drop: bool = False
     release: tuple[float, float] | None = None
-    touch: bool = False
+    pinch: bool = False
     zoom: float = 1.0
     zooming: bool = False
     tilt: float = 0.0
@@ -352,7 +351,7 @@ class HandState:
     drop: bool = False
     open: bool = False
     release: bool = False
-    touch: bool = False
+    pinch: bool = False
     pointing: bool = False
     tilt: float = 0.0
     tilting: bool = False
@@ -411,10 +410,11 @@ class HandRecognizer:
     POINT_DOWN_HOLD = 0.15
     POINT_DOWN_RELEASE = 0.2
 
-    TOUCH_GAP = 0.45
-    TOUCH_PART = 0.6
-    TOUCH_HOLD = 0.03
-    TOUCH_UNCURLED = 1.1
+    PINCH_GAP = 0.4
+    PINCH_PART = 0.6
+    PINCH_HOLD = 0.03
+    PINCH_STRAIGHT = 1.1
+    PINCH_FINGERS = 2
 
     GRAB_GATE = 0.55
     GRAB_KEEP = 0.3
@@ -468,8 +468,8 @@ class HandRecognizer:
         self.tilt_level = 0.0
         self.tilting = False
         self.last_tilt = -math.inf
-        self.touch_since: float | None = None
-        self.touched = False
+        self.pinch_since: float | None = None
+        self.pinched = False
         self.last_fist = -math.inf
 
     @property
@@ -540,7 +540,7 @@ class HandRecognizer:
             drop=drop,
             open=self.open_score >= self.OPEN_GATE,
             release=self._release(),
-            touch=self._touch(time, points, pose),
+            pinch=self._pinch(time, points, pose),
             pointing=self.point_score >= self.POINT_GATE,
             tilt=tilt,
             tilting=self.tilting,
@@ -582,43 +582,46 @@ class HandRecognizer:
 
         return self.tilt_level - previous
 
-    def _touch(self, time: float, points: np.ndarray, pose: Pose) -> bool:
-        """Whether the middle fingertip has just met the thumb tip: once per touch.
+    def _pinch(self, time: float, points: np.ndarray, pose: Pose) -> bool:
+        """Whether the index fingertip has just met the thumb tip, as in an OK sign: once per pinch.
 
-        Pointing also rests the thumb on the folded middle finger, so the ring or the little
-        finger must stand straight, as it does not when pointing, and the hand must not point down.
+        A fist also rests the thumb on the index finger, so the pinch needs the index bent towards
+        the thumb rather than pointing, two of the other fingers up, and a hand that does not point
+        down. Two frames in a row confirm it, so a blurred frame in a moving hand never does.
         """
         size = max(self.hand_size or 0.0, 1e-3)
-        gap = float(np.linalg.norm(points[THUMB_TIP] - points[MIDDLE_TIP])) / size
+        gap = float(np.linalg.norm(points[THUMB_TIP] - points[INDEX[2]])) / size
 
-        if gap > self.TOUCH_PART:
-            self.touch_since, self.touched = None, False
+        if gap > self.PINCH_PART:
+            self.pinch_since, self.pinched = None, False
 
-        blocked = self.touched or self.circling or pose == Pose.POINT_DOWN
+        blocked = self.pinched or self.circling or pose == Pose.POINT_DOWN
 
-        if gap > self.TOUCH_GAP or blocked or not self._uncurled(points):
-            self.touch_since = None
+        if gap > self.PINCH_GAP or blocked or not self._ok_sign(points):
+            self.pinch_since = None
 
             return False
 
-        if self.touch_since is None:
-            self.touch_since = time
+        if self.pinch_since is None:
+            self.pinch_since = time
 
-        if time - self.touch_since < self.TOUCH_HOLD:
+        if time - self.pinch_since < self.PINCH_HOLD:
             return False
 
-        self.touched = True
+        self.pinched = True
 
         return True
 
-    def _uncurled(self, points: np.ndarray) -> bool:
-        """Whether the ring or the little finger reaches well past its middle joint."""
+    def _ok_sign(self, points: np.ndarray) -> bool:
+        """Whether the index finger is bent while most of the other fingers stand straight."""
         wrist = points[WRIST]
 
         def reach(i: int) -> float:
             return float(np.linalg.norm(points[i] - wrist))
 
-        return any(reach(tip) > self.TOUCH_UNCURLED * reach(pip) for _, pip, tip in OTHER_FINGERS[1:])
+        up = sum(reach(tip) > self.PINCH_STRAIGHT * reach(pip) for _, pip, tip in OTHER_FINGERS)
+
+        return up >= self.PINCH_FINGERS and not finger_extended(points, *INDEX)
 
     def _release(self) -> bool:
         """Whether the hand has just opened and holds still: once per opening."""
@@ -665,8 +668,8 @@ class HandRecognizer:
         self.pointing_down = False
         self.palms.clear()
         self.armed = True
-        self.touch_since = None
-        self.touched = False
+        self.pinch_since = None
+        self.pinched = False
         self.fist_score = 0.0
         self.tilt_from = None
         self.tilting = False
@@ -936,7 +939,7 @@ class GestureRecognizer:
             pointing_down=any(s.pointing_down for s in states),
             drop=any(s.drop for s in states),
             release=release,
-            touch=any(s.touch for s in states),
+            pinch=any(s.pinch for s in states),
             zoom=zoom,
             zooming=self.zooming,
             tilt=tilt,

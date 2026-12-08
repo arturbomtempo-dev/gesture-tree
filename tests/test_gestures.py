@@ -417,58 +417,76 @@ def test_a_twirl_right_after_rest_is_recognized_within_a_third_of_a_second(clock
     assert all((f.omega > 0) == clockwise for f in frames if f.circling)
 
 
-def touches(frames) -> list[float]:
-    return [f.time for f in frames if f.touch]
+def pinches(frames) -> list[float]:
+    return [f.time for f in frames if f.pinch]
 
 
-def test_touching_the_thumb_with_the_middle_finger_fires_once_right_away():
+def test_pinching_the_thumb_and_index_finger_fires_once_right_away():
     script = Script().still((0.5, 0.5), 0.5, pose="open")
     began = script.t
-    frames = run(script.still((0.5, 0.5), 1.0, pose="touch").real(jitter=0.002))
-    times = touches(frames)
+    frames = run(script.still((0.5, 0.5), 1.0, pose="pinch").real(jitter=0.002))
+    times = pinches(frames)
 
     assert len(times) == 1
     assert began < times[0] < began + 0.1
+    assert drops(frames) == 0
+    assert not any(f.circling or f.tilting for f in frames)
 
 
-def test_touching_again_fires_again_after_the_fingers_part():
-    script = Script().still((0.5, 0.5), 0.6, pose="touch").still((0.5, 0.5), 0.5, pose="open")
+def test_pinching_again_fires_again_after_the_fingers_part():
+    script = Script().still((0.5, 0.5), 0.6, pose="pinch").still((0.5, 0.5), 0.5, pose="open")
 
-    assert len(touches(run(script.still((0.5, 0.5), 0.6, pose="touch").real(jitter=0.002)))) == 2
+    assert len(pinches(run(script.still((0.5, 0.5), 0.6, pose="pinch").real(jitter=0.002)))) == 2
 
 
-def test_a_touch_counts_with_the_other_fingers_relaxed():
+def test_a_pinch_counts_with_the_little_finger_relaxed():
     script = Script().still((0.5, 0.5), 0.5, pose="open")
     began = script.t
-    times = touches(run(script.still((0.5, 0.5), 0.5, pose="tap").real(jitter=0.002)))
+    times = pinches(run(script.still((0.5, 0.5), 0.5, pose="loose").real(jitter=0.002)))
 
     assert len(times) == 1
     assert times[0] < began + 0.1
 
 
-def test_every_quick_tap_fires():
+def test_every_quick_pinch_fires():
     script = Script().still((0.5, 0.5), 0.4, pose="open")
 
     for _ in range(4):
-        script.still((0.5, 0.5), 0.1, pose="touch").still((0.5, 0.5), 0.15, pose="open")
+        script.still((0.5, 0.5), 0.1, pose="pinch").still((0.5, 0.5), 0.15, pose="open")
 
-    assert len(touches(run(script.real(jitter=0.002)))) == 4
+    frames = run(script.real(jitter=0.002))
 
-
-def test_a_brush_of_the_fingers_is_not_a_touch():
-    script = Script().still((0.5, 0.5), 0.5, pose="open").still((0.5, 0.5), 1 / 30, pose="touch")
-
-    assert touches(run(script.still((0.5, 0.5), 0.5, pose="open").samples)) == []
+    assert len(pinches(frames)) == 4
+    assert drops(frames) == 0
 
 
-def test_pointing_fists_and_twirls_never_touch():
+def test_pinching_right_after_pointing_fires():
+    script = Script().still((0.5, 0.5), 0.6, pose="point")
+    began = script.t
+    times = pinches(run(script.still((0.5, 0.5), 0.5, pose="pinch").real(jitter=0.002)))
+
+    assert len(times) == 1
+    assert times[0] < began + 0.1
+
+
+def test_a_single_blurred_frame_is_not_a_pinch():
+    script = Script().still((0.5, 0.5), 0.5, pose="open").still((0.5, 0.5), 1 / 30, pose="pinch")
+
+    assert pinches(run(script.still((0.5, 0.5), 0.5, pose="open").samples)) == []
+
+
+def test_a_fist_with_the_thumb_on_the_index_finger_never_pinches():
+    assert pinches(run(Script().still((0.5, 0.5), 1.0, pose="grip").real())) == []
+
+
+def test_pointing_fists_twirls_and_open_hands_never_pinch():
     for script in (
         Script().still((0.5, 0.5), 1.0, pose="point"),
         Script().still((0.5, 0.5), 1.0, pose="fist"),
         Script().still((0.5, 0.45), 0.5).twirl(2.0),
         Script().still((0.5, 0.5), 1.0, pose="open"),
     ):
-        assert touches(run(script.real())) == []
+        assert pinches(run(script.real())) == []
 
 
 def two_hands(left: Script, right: Script) -> list:

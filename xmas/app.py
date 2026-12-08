@@ -138,7 +138,7 @@ class App:
         zoom = 1.0
         tilt = 0.0
         drop = False
-        touch = False
+        pinch = False
         release = None
 
         for sample in self.tracker.drain():
@@ -146,7 +146,7 @@ class App:
             self.gesture = self.recognizer.update(sample.time, sample.hands)
             zoom *= self.gesture.zoom
             tilt += self.gesture.tilt
-            touch = touch or self.gesture.touch
+            pinch = pinch or self.gesture.pinch
             drop = drop or self.gesture.drop
             release = release or self.gesture.release
 
@@ -163,7 +163,7 @@ class App:
         controls.zoom = zoom
         controls.drop = drop
         controls.release = release
-        controls.touch = touch
+        controls.pinch = pinch
         controls.tilt = tilt
 
         return controls

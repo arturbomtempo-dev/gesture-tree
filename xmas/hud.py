@@ -42,7 +42,7 @@ class Hud:
         self.preview: pygame.Surface | None = None
         self.masks: dict[tuple, pygame.Surface] = {}
         self.last_drop = -math.inf
-        self.last_touch = -math.inf
+        self.last_pinch = -math.inf
         self.toast_text: str | None = None
         self.toast_at = -math.inf
         self.intro = 1.0
@@ -69,8 +69,8 @@ class Hud:
         if gesture.drop:
             self.last_drop = clock
 
-        if gesture.touch:
-            self.last_touch = clock
+        if gesture.pinch:
+            self.last_pinch = clock
 
         if not gesture.hand or gesture.cursor is None:
             return
@@ -234,7 +234,7 @@ class Hud:
         if g is None or not g.hand:
             return "No hand", MUTED
 
-        if clock - self.last_touch < 0.8:
+        if clock - self.last_pinch < 0.8:
             return "Star", GOLD
 
         if g.tilting:

@@ -1,6 +1,6 @@
 """Drives the show from the user's hands: opening the hand lets a drop of light fall and plant
-the base of the tree, twirling the index finger builds and decorates it, touching the thumb
-with the middle finger lights the star on top, moving or pointing the finger down drops the gifts, moving a closed
+the base of the tree, twirling the index finger builds and decorates it, pinching the thumb
+and index finger together lights the star on top, moving or pointing the finger down drops the gifts, moving a closed
 hand down or up tilts the view to see the tree from above or below, stretching both open
 hands apart or together zooms, and, once the tree is finished, twirling spins it like a
 flywheel that keeps some momentum after the hand stops.
@@ -48,7 +48,7 @@ class Controls:
     zoom: float = 1.0
     drop: bool = False
     release: tuple[float, float] | None = None
-    touch: bool = False
+    pinch: bool = False
     tilt: float = 0.0
 
 
@@ -152,7 +152,7 @@ class Director:
         if self.stage != stage:
             self.events.append(self.stage.value)
 
-        if controls.touch or (self.autoplay and self.story >= tl.STAR):
+        if controls.pinch or (self.autoplay and self.story >= tl.STAR):
             self.light_star()
 
         if controls.zoom != 1.0:

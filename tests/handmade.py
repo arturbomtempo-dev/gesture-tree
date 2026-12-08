@@ -24,8 +24,9 @@ def hand(
 ) -> np.ndarray:
     """21 landmarks in normalized image coordinates, index fingertip at ``tip``.
 
-    ``pose`` is point, open, fist, touch (the middle fingertip resting on the thumb tip, the
-    other fingers up) or tap (the same touch with only the little finger up).
+    ``pose`` is point, open, fist, pinch (the index fingertip bent onto the thumb tip, the other
+    fingers up as in an OK sign), loose (the same pinch with the little finger curled) or grip (a
+    fist with the thumb pressed on the index fingertip).
 
     ``scale`` shrinks the hand as if it were farther from the camera and ``bend`` moves the
     index fingertip (and its joints, less and less) by that offset in frame height units.
@@ -42,7 +43,14 @@ def hand(
         points[k] = wrist + n * (0.05 + 0.02 * i) + d * (0.03 + 0.03 * i)
 
     knuckles = {5: 0.03, 9: 0.0, 13: -0.03, 17: -0.055}
-    extended = {"point": {5}, "open": {5, 9, 13, 17}, "fist": set(), "touch": {5, 13, 17}, "tap": {17}}[pose]
+    extended = {
+        "point": {5},
+        "open": {5, 9, 13, 17},
+        "fist": set(),
+        "pinch": {9, 13, 17},
+        "loose": {9, 13},
+        "grip": set(),
+    }[pose]
 
     for mcp, offset in knuckles.items():
         base = wrist + d * (0.14 if mcp != 17 else 0.12) + n * offset
@@ -54,10 +62,13 @@ def hand(
 
         points[mcp : mcp + 4] = chain
 
-    if pose in ("touch", "tap"):
-        meet = wrist + d * 0.2 + n * 0.03
-        points[10:13] = [wrist + d * 0.2, wrist + d * 0.22 + n * 0.01, meet]
-        points[3:5] = [wrist + n * 0.08 + d * 0.15, meet + n * 0.004]
+    if pose in ("pinch", "loose"):
+        meet = wrist + d * 0.19 + n * 0.07
+        points[6:9] = [wrist + d * 0.185 + n * 0.035, wrist + d * 0.2 + n * 0.06, meet]
+        points[3:5] = [wrist + n * 0.1 + d * 0.13, meet + n * 0.004]
+
+    if pose == "grip":
+        points[4] = points[8] + n * 0.004
 
     points = tip_units + (points - tip_units) * scale
     offset = np.array(bend, float)

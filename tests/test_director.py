@@ -322,18 +322,18 @@ def test_twirling_decorates_the_tree_but_never_lights_the_star(director):
     assert director.star_age is None
 
 
-def test_a_touch_lights_the_star_once_the_tree_is_decorated(director):
+def test_a_pinch_lights_the_star_once_the_tree_is_decorated(director):
     circle(director, 12.0)
-    director.update(DT, Controls(touch=True))
+    director.update(DT, Controls(pinch=True))
     run(director, 1.0)
 
     assert director.star_age == pytest.approx(1.0, abs=2 * DT)
     assert "star" in director.events
 
 
-def test_a_touch_before_the_tree_is_decorated_does_nothing(director):
+def test_a_pinch_before_the_tree_is_decorated_does_nothing(director):
     circle(director, 1.0)
-    director.update(DT, Controls(touch=True))
+    director.update(DT, Controls(pinch=True))
 
     assert director.star_age is None
 
@@ -346,7 +346,7 @@ def test_the_gifts_can_drop_before_the_star(director):
     assert director.stage == Stage.FINALE
     assert director.star_age is None
 
-    director.update(DT, Controls(touch=True))
+    director.update(DT, Controls(pinch=True))
 
     assert director.star_age is not None
 
