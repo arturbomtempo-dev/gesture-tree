@@ -428,13 +428,31 @@ def test_touching_the_thumb_with_the_middle_finger_fires_once_right_away():
     times = touches(frames)
 
     assert len(times) == 1
-    assert began < times[0] < began + 0.2
+    assert began < times[0] < began + 0.1
 
 
 def test_touching_again_fires_again_after_the_fingers_part():
     script = Script().still((0.5, 0.5), 0.6, pose="touch").still((0.5, 0.5), 0.5, pose="open")
 
     assert len(touches(run(script.still((0.5, 0.5), 0.6, pose="touch").real(jitter=0.002)))) == 2
+
+
+def test_a_touch_counts_with_the_other_fingers_relaxed():
+    script = Script().still((0.5, 0.5), 0.5, pose="open")
+    began = script.t
+    times = touches(run(script.still((0.5, 0.5), 0.5, pose="tap").real(jitter=0.002)))
+
+    assert len(times) == 1
+    assert times[0] < began + 0.1
+
+
+def test_every_quick_tap_fires():
+    script = Script().still((0.5, 0.5), 0.4, pose="open")
+
+    for _ in range(4):
+        script.still((0.5, 0.5), 0.1, pose="touch").still((0.5, 0.5), 0.15, pose="open")
+
+    assert len(touches(run(script.real(jitter=0.002)))) == 4
 
 
 def test_a_brush_of_the_fingers_is_not_a_touch():

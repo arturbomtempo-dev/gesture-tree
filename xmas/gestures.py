@@ -19,10 +19,10 @@ Opening the hand is a single moment: the hand turns open (or shows up open) and 
 for a breath. It fires once and fires again only after the hand closed in between, so a hand
 that simply stays open, or waves, never repeats it.
 
-Touching the tip of the thumb with the tip of the middle finger, the other fingers up, is a
-single moment too: it fires once the fingertips have met for a breath, and again only after
-they parted. The other fingers up are what tell it apart from pointing or a fist, where the
-thumb also rests on the middle finger.
+Touching the tip of the thumb with the tip of the middle finger is a
+single moment too: it fires as soon as the fingertips meet, and again only after they parted.
+The ring or little finger left uncurled is what tells it apart from pointing or a fist, where
+the thumb also rests on the folded middle finger.
 
 Moving a closed hand up or down tilts the view, as if grabbing the scene, at the pace of the
 hand once it has clearly moved. Opening or pointing the hand lets go of it at once, so the hand
@@ -411,9 +411,10 @@ class HandRecognizer:
     POINT_DOWN_HOLD = 0.15
     POINT_DOWN_RELEASE = 0.2
 
-    TOUCH_GAP = 0.35
-    TOUCH_PART = 0.55
-    TOUCH_HOLD = 0.1
+    TOUCH_GAP = 0.45
+    TOUCH_PART = 0.6
+    TOUCH_HOLD = 0.03
+    TOUCH_UNCURLED = 1.1
 
     GRAB_GATE = 0.55
     GRAB_KEEP = 0.3
@@ -539,7 +540,7 @@ class HandRecognizer:
             drop=drop,
             open=self.open_score >= self.OPEN_GATE,
             release=self._release(),
-            touch=self._touch(time, points),
+            touch=self._touch(time, points, pose),
             pointing=self.point_score >= self.POINT_GATE,
             tilt=tilt,
             tilting=self.tilting,
@@ -581,17 +582,23 @@ class HandRecognizer:
 
         return self.tilt_level - previous
 
-    def _touch(self, time: float, points: np.ndarray) -> bool:
-        """Whether the middle fingertip has just rested on the thumb tip for a breath, with the
-        index and at least one more finger up: once per touch."""
+    def _touch(self, time: float, points: np.ndarray, pose: Pose) -> bool:
+        """Whether the middle fingertip has just met the thumb tip: once per touch.
+
+        Pointing also rests the thumb on the folded middle finger, so the ring or the little
+        finger must stand straight, as it does not when pointing, and the hand must not point down.
+        """
         size = max(self.hand_size or 0.0, 1e-3)
         gap = float(np.linalg.norm(points[THUMB_TIP] - points[MIDDLE_TIP])) / size
-        up = finger_extended(points, *INDEX) and any(finger_extended(points, *f) for f in OTHER_FINGERS[1:])
 
         if gap > self.TOUCH_PART:
             self.touch_since, self.touched = None, False
 
-        if gap > self.TOUCH_GAP or not up or self.touched or self.circling:
+        blocked = self.touched or self.circling or pose == Pose.POINT_DOWN
+
+        if gap > self.TOUCH_GAP or blocked or not self._uncurled(points):
+            self.touch_since = None
+
             return False
 
         if self.touch_since is None:
@@ -603,6 +610,15 @@ class HandRecognizer:
         self.touched = True
 
         return True
+
+    def _uncurled(self, points: np.ndarray) -> bool:
+        """Whether the ring or the little finger reaches well past its middle joint."""
+        wrist = points[WRIST]
+
+        def reach(i: int) -> float:
+            return float(np.linalg.norm(points[i] - wrist))
+
+        return any(reach(tip) > self.TOUCH_UNCURLED * reach(pip) for _, pip, tip in OTHER_FINGERS[1:])
 
     def _release(self) -> bool:
         """Whether the hand has just opened and holds still: once per opening."""
