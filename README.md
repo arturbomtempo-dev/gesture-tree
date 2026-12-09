@@ -4,6 +4,16 @@
 <b>Gesture Tree</b> is an interactive 3D Christmas tree made entirely of characters, built in the air with your own hand through the webcam. There is no mouse, no keyboard and no script to follow: the camera tracks up to two hands in real time and every gesture controls a part of the scene. <i>Opening the hand</i> drops a spark of light that plants the tree, <i>twirling the index finger</i> builds and decorates it at the pace of your hand, <i>pinching</i> lights the star, <i>pointing down</i> drops the gifts, <i>a closed hand</i> moves the camera above or below the tree and <i>two open hands</i> zoom. Everything is drawn as a grid of shaded, colored characters, with falling snow, twinkling lights, bloom and a closing <b>MERRY CHRISTMAS</b> message.
 </div>
 
+<br>
+
+<p align="center">
+  <img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/demos/gesture-tree/demo.gif" alt="Gesture Tree demo: a 3D Christmas tree made of characters being planted, built, decorated and lit with hand gestures in front of a webcam" width="100%">
+</p>
+
+<p align="center">
+  <i>From the title screen to the closing message: planting, building, decorating and lighting the tree in real time, using only hand gestures in front of the webcam.</i>
+</p>
+
 ---
 
 ## 🚧 Project Status
