@@ -3,6 +3,7 @@ import { Check, MessageCircle, Share2 } from 'lucide-vue-next';
 
 const SHARE_TEXT = 'O Natal é tempo de amor, família e esperança. Isto é para você: Feliz Natal!';
 
+const { greeting } = useRecipient();
 const section = useTemplateRef<HTMLElement>('section');
 const pageUrl = ref('');
 const seen = ref(false);
@@ -82,7 +83,7 @@ onMounted(() => {
             <span class="share__star" aria-hidden="true" />
             <p class="share__eyebrow">Passe a luz adiante</p>
             <h2 id="share-title" class="share__title">
-                <RevealText text="Feliz Natal" :active="seen" :delay="250" />
+                <RevealText :text="greeting" :active="seen" :delay="250" />
             </h2>
             <p v-reveal="300" class="share__text">
                 O Natal cresce quando é compartilhado. Envie esta página para alguém que você ama e

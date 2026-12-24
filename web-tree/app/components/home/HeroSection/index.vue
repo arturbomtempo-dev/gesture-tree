@@ -5,6 +5,7 @@ import { FILM_ANCHOR } from '~/data/navigation';
 const WORDS = ['amor', 'família', 'esperança', 'gratidão', 'união'] as const;
 
 const { revealed } = useIntro();
+const { greeting } = useRecipient();
 </script>
 
 <template>
@@ -34,7 +35,7 @@ const { revealed } = useIntro();
         <div class="hero__shade" aria-hidden="true" />
 
         <div class="hero__content container">
-            <p class="hero__eyebrow hero__step">Feliz Natal</p>
+            <p class="hero__eyebrow hero__step">{{ greeting }}</p>
             <h1 id="hero-title" class="hero__title hero__step">
                 <span class="hero__title-line">O Natal é tempo de</span>
                 <RotatingWord :words="WORDS" :active="revealed" class="hero__word" />

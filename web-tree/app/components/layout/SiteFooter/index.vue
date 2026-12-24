@@ -4,6 +4,13 @@ import { NAVIGATION } from '~/data/navigation';
 import { AUTHOR, PHOTO_CREDITS } from '~/data/site';
 
 const { replay } = useIntro();
+const { name } = useRecipient();
+
+const tagline = computed(() =>
+    name.value
+        ? `${name.value}, que a luz do Natal fique com você e sua família o ano inteiro.`
+        : 'Que a luz do Natal fique com você e sua família o ano inteiro.'
+);
 const year = new Date().getFullYear();
 
 function separatorAfter(index: number): string {
@@ -27,9 +34,7 @@ function separatorAfter(index: number): string {
                         <StarMark class="site-footer__mark" />
                         <span>Feliz Natal</span>
                     </a>
-                    <p class="site-footer__tagline">
-                        Que a luz do Natal fique com você e sua família o ano inteiro.
-                    </p>
+                    <p class="site-footer__tagline">{{ tagline }}</p>
                 </div>
 
                 <nav aria-label="Rodapé">
