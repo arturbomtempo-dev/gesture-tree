@@ -1,50 +1,13 @@
 <script setup lang="ts">
-import { Check, MessageCircle, Share2 } from 'lucide-vue-next';
-
-const SHARE_TEXT = 'O Natal é tempo de amor, família e esperança. Isto é para você: Feliz Natal!';
-
 const { greeting } = useRecipient();
 const section = useTemplateRef<HTMLElement>('section');
-const pageUrl = ref('');
 const seen = ref(false);
-const visible = useElementVisibility(section, { threshold: 0.35 });
-
-const { share, isSupported } = useShare(
-    computed(() => ({ title: 'Feliz Natal', text: SHARE_TEXT, url: pageUrl.value }))
-);
-const { copy, copied } = useClipboard({ copiedDuring: 2400, legacy: true });
-const mounted = useMounted();
-const canShare = computed(() => mounted.value && isSupported.value);
-
-const whatsappUrl = computed(
-    () => `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${pageUrl.value}`.trim())}`
-);
-
-const shareLabel = computed(() => {
-    if (copied.value) {
-        return 'Link copiado';
-    }
-
-    return canShare.value ? 'Compartilhar página' : 'Copiar link';
-});
-
-async function handleShare(): Promise<void> {
-    if (canShare.value) {
-        await share().catch(() => undefined);
-        return;
-    }
-
-    await copy(pageUrl.value);
-}
+const visible = useElementVisibility(section, { threshold: 0.2 });
 
 watch(visible, (isVisible) => {
     if (isVisible) {
         seen.value = true;
     }
-});
-
-onMounted(() => {
-    pageUrl.value = `${window.location.origin}${window.location.pathname}`;
 });
 </script>
 
@@ -86,23 +49,11 @@ onMounted(() => {
                 <RevealText :text="greeting" :active="seen" :delay="250" />
             </h2>
             <p v-reveal="300" class="share__text">
-                O Natal cresce quando é compartilhado. Envie esta página para alguém que você ama e
-                deseje um Feliz Natal, onde quer que essa pessoa esteja esta noite.
+                Gostou? Envie este cartão para quem você ama. Escreva o nome de quem vai receber,
+                copie a mensagem e cole onde quiser. O link já vai personalizado com o nome da
+                pessoa.
             </p>
-            <div v-reveal="450" class="share__actions">
-                <BaseButton @click="handleShare">
-                    <Check v-if="copied" />
-                    <Share2 v-else />
-                    {{ shareLabel }}
-                </BaseButton>
-                <BaseButton :href="whatsappUrl" variant="ghost" external>
-                    <MessageCircle />
-                    Enviar no WhatsApp
-                </BaseButton>
-            </div>
-            <p class="sr-only" aria-live="polite">
-                {{ copied ? 'Link copiado para a área de transferência' : '' }}
-            </p>
+            <GreetingCardBuilder v-reveal="450" class="share__builder" />
         </div>
     </section>
 </template>
@@ -200,12 +151,8 @@ onMounted(() => {
     text-wrap: balance;
 }
 
-.share__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.85rem;
-    margin-top: 0.75rem;
+.share__builder {
+    margin-top: 1rem;
 }
 
 @keyframes star-settle {
@@ -230,17 +177,6 @@ onMounted(() => {
     50% {
         opacity: 0.6;
         transform: scale(0.8);
-    }
-}
-
-@media (max-width: 29.99rem) {
-    .share__actions {
-        flex-direction: column;
-        width: 100%;
-    }
-
-    .share__actions > * {
-        width: 100%;
     }
 }
 
