@@ -1,7 +1,7 @@
 export default defineNuxtConfig({
     compatibilityDate: '2025-07-15',
     devtools: { enabled: true },
-    modules: ['@nuxt/fonts'],
+    modules: ['@nuxt/fonts', '@vueuse/nuxt'],
     css: ['~/assets/css/main.css'],
     components: [{ path: '~/components', pathPrefix: false }],
     app: {
@@ -21,7 +21,8 @@ export default defineNuxtConfig({
     fonts: {
         families: [
             { name: 'JetBrains Mono', weights: [400, 700] },
-            { name: 'Fraunces', weights: [300, 400] },
+            { name: 'Fraunces', weights: [300, 400], styles: ['normal', 'italic'] },
+            { name: 'Inter', weights: [400, 500] },
         ],
     },
     typescript: {

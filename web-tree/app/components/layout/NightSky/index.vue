@@ -23,7 +23,11 @@ function sync(active: boolean): void {
     }
 }
 
-useElementResize(canvas, resize);
+useResizeObserver(canvas, ([entry]) => {
+    if (entry) {
+        resize(entry.contentRect.width, entry.contentRect.height);
+    }
+});
 
 onMounted(() => {
     if (!canvas.value) {

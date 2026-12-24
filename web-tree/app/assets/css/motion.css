@@ -1,0 +1,20 @@
+.reveal {
+    opacity: 0;
+    transform: translateY(1.75rem);
+    transition:
+        opacity 1s var(--ease-out-quart) var(--reveal-delay, 0ms),
+        transform 1.2s var(--ease-out-expo) var(--reveal-delay, 0ms);
+}
+
+.reveal.is-revealed {
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+}

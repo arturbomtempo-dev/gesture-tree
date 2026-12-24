@@ -33,15 +33,17 @@ function skip(): void {
     intro?.skip();
 }
 
-function handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-        skip();
-    }
-}
+onKeyStroke('Escape', skip);
 
-useElementResize(root, resize);
+useResizeObserver(root, ([entry]) => {
+    if (entry) {
+        resize(entry.contentRect.width, entry.contentRect.height);
+    }
+});
 
 onMounted(async () => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+
     if (prefersReducedMotion()) {
         finish();
         return;
@@ -64,13 +66,11 @@ onMounted(async () => {
 
     resize(root.value.clientWidth, root.value.clientHeight);
     intro.start();
-    window.addEventListener('keydown', handleKeydown);
     skipTimer = setTimeout(() => (skipReady.value = true), SKIP_DELAY);
 });
 
 onBeforeUnmount(() => {
     clearTimeout(skipTimer);
-    window.removeEventListener('keydown', handleKeydown);
     intro?.destroy();
     intro = null;
 });

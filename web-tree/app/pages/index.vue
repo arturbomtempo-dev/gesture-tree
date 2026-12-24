@@ -1,12 +1,21 @@
 <script setup lang="ts">
+const TITLE = 'Merry Christmas';
+const DESCRIPTION =
+    'Christmas is a time for love, family and hope. Discover the true meaning of Christmas, from a tree made of light to the story of Bethlehem.';
+
 useSeoMeta({
-    title: 'Merry Christmas',
-    description: 'A Christmas greeting that grows from a tree made of characters.',
-    ogTitle: 'Merry Christmas',
-    ogDescription: 'A Christmas greeting that grows from a tree made of characters.',
+    title: TITLE,
+    description: DESCRIPTION,
+    ogTitle: TITLE,
+    ogDescription: DESCRIPTION,
+    ogType: 'website',
+    twitterCard: 'summary_large_image',
 });
 </script>
 
 <template>
-    <ChristmasGreeting />
+    <HeroSection />
+    <TogetherSection />
+    <MeaningSection />
+    <ShareSection />
 </template>

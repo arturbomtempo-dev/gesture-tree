@@ -1,12 +1,33 @@
 :root {
     --color-night: #02030a;
+    --color-night-raised: #080b18;
     --color-gold: #ecc882;
+    --color-gold-bright: #f7deaa;
     --color-gold-soft: rgb(236 200 130 / 0.35);
+    --color-gold-faint: rgb(236 200 130 / 0.12);
     --color-text: #eef1f8;
+    --color-text-soft: #c3c9d8;
     --color-muted: #8a94ad;
+    --color-line: rgb(255 255 255 / 0.09);
+    --color-surface: rgb(255 255 255 / 0.035);
 
     --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
 
+    --header-height: 4.5rem;
+    --container-width: 76rem;
+    --gutter: clamp(1.25rem, 5vw, 3rem);
+    --section-space: clamp(6rem, 14vw, 10.5rem);
+    --radius-small: 0.75rem;
+    --radius-large: 1.5rem;
+
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (max-width: 47.99rem) {
+    :root {
+        --header-height: 4rem;
+    }
 }

@@ -35,7 +35,7 @@ const words = computed<Letter[][]>(() => {
 
 <template>
     <span class="reveal-text" :class="{ 'is-active': active }">
-        <span class="reveal-text__label">{{ text }}</span>
+        <span class="sr-only">{{ text }}</span>
         <span class="reveal-text__letters" aria-hidden="true">
             <template v-for="(word, wordIndex) in words" :key="wordIndex">
                 <span class="reveal-text__word">
@@ -54,15 +54,6 @@ const words = computed<Letter[][]>(() => {
 </template>
 
 <style scoped>
-.reveal-text__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-
 .reveal-text__word {
     display: inline-block;
     white-space: nowrap;

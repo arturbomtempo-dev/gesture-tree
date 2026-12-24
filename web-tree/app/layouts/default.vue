@@ -1,14 +1,22 @@
 <script setup lang="ts">
 const { finished } = useIntro();
+
+useHead({
+    htmlAttrs: {
+        class: computed(() => (finished.value ? '' : 'is-locked')),
+    },
+});
 </script>
 
 <template>
     <div class="site">
         <NightSky class="site__sky" />
         <div class="site__vignette" aria-hidden="true" />
+        <SiteHeader />
         <main class="site__content">
             <slot />
         </main>
+        <SiteFooter />
         <Transition name="intro">
             <TreeIntro v-if="!finished" />
         </Transition>
@@ -38,7 +46,6 @@ const { finished } = useIntro();
 
 .site__content {
     position: relative;
-    min-height: 100dvh;
 }
 
 .intro-leave-active {

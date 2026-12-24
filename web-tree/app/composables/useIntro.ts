@@ -15,11 +15,16 @@ export function useIntro() {
         phase.value = 'done';
     };
 
+    const replay = (): void => {
+        phase.value = 'playing';
+    };
+
     return {
         phase: readonly(phase),
         revealed,
         finished,
         beginReveal,
         finish,
+        replay,
     };
 }
