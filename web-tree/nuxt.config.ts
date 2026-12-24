@@ -6,7 +6,7 @@ export default defineNuxtConfig({
     components: [{ path: '~/components', pathPrefix: false }],
     app: {
         head: {
-            htmlAttrs: { lang: 'en' },
+            htmlAttrs: { lang: 'pt-BR' },
             meta: [
                 {
                     name: 'viewport',

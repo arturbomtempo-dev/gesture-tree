@@ -46,7 +46,7 @@ const embedUrl = computed(() =>
             v-else-if="videoId"
             type="button"
             class="video-embed__poster"
-            :aria-label="`Play ${title}`"
+            :aria-label="`Reproduzir ${title}`"
             @click="playing = true"
         >
             <img class="video-embed__thumbnail" :src="thumbnail" alt="" loading="lazy" />
@@ -59,7 +59,7 @@ const embedUrl = computed(() =>
             <span class="video-embed__play is-idle" aria-hidden="true">
                 <Play />
             </span>
-            <p class="video-embed__status">Coming soon</p>
+            <p class="video-embed__status">Em breve</p>
             <p class="video-embed__title">{{ title }}</p>
         </div>
     </div>

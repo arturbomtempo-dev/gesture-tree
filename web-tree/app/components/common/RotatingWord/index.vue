@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<Props>(), {
 const index = ref(0);
 const current = computed(() => props.words[index.value % props.words.length]);
 const label = computed(() =>
-    new Intl.ListFormat('en', { type: 'conjunction' }).format(props.words)
+    new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(props.words)
 );
 
 const { pause, resume } = useIntervalFn(

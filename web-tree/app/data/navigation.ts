@@ -4,10 +4,10 @@ export interface NavigationItem {
 }
 
 export const NAVIGATION: readonly NavigationItem[] = [
-    { id: 'home', label: 'Home' },
-    { id: 'together', label: 'Together' },
-    { id: 'meaning', label: 'Meaning' },
-    { id: 'share', label: 'Pass it on' },
+    { id: 'home', label: 'Início' },
+    { id: 'together', label: 'Juntos' },
+    { id: 'meaning', label: 'Significado' },
+    { id: 'share', label: 'Compartilhe' },
 ];
 
 export const FILM_ANCHOR = 'film';

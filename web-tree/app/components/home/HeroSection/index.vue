@@ -2,7 +2,7 @@
 import { ArrowDown, Play } from 'lucide-vue-next';
 import { FILM_ANCHOR } from '~/data/navigation';
 
-const WORDS = ['love', 'family', 'giving', 'hope', 'gratitude'] as const;
+const WORDS = ['amor', 'família', 'esperança', 'gratidão', 'união'] as const;
 
 const { revealed } = useIntro();
 </script>
@@ -36,27 +36,27 @@ const { revealed } = useIntro();
         <div class="hero__content container">
             <p class="hero__eyebrow hero__step">
                 <span class="hero__dot" aria-hidden="true" />
-                Merry Christmas
+                Feliz Natal
             </p>
             <h1 id="hero-title" class="hero__title hero__step">
-                <span class="hero__title-line">Christmas is a time for</span>
+                <span class="hero__title-line">O Natal é tempo de</span>
                 <RotatingWord :words="WORDS" :active="revealed" class="hero__word" />
             </h1>
             <p class="hero__lead hero__step">
-                A season to slow down, come home and remember what truly matters: the people we
-                love, and the light that was born for all of us.
+                Uma época para desacelerar, voltar para casa e lembrar do que realmente importa: as
+                pessoas que amamos e a luz que nasceu para todos nós.
             </p>
             <div class="hero__actions hero__step">
-                <BaseButton href="#meaning">Discover the meaning</BaseButton>
+                <BaseButton href="#meaning">Descubra o significado</BaseButton>
                 <BaseButton :href="`#${FILM_ANCHOR}`" variant="ghost">
                     <Play />
-                    Watch the film
+                    Assista ao vídeo
                 </BaseButton>
             </div>
         </div>
 
-        <a href="#together" class="hero__scroll hero__step" aria-label="Scroll to the next section">
-            <span>Scroll</span>
+        <a href="#together" class="hero__scroll hero__step" aria-label="Ir para a próxima seção">
+            <span>Role</span>
             <ArrowDown class="hero__scroll-icon" />
         </a>
     </section>

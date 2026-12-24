@@ -10,7 +10,7 @@ export const AUTHOR: Credit = {
 
 export const FILM = {
     youtubeId: null as string | null,
-    title: 'What Christmas is really about',
+    title: 'O verdadeiro sentido do Natal',
 };
 
 export const PHOTO_CREDITS: readonly Credit[] = [

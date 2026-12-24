@@ -13,7 +13,7 @@ function separatorAfter(index: number): string {
         return '';
     }
 
-    return remaining === 1 ? ' and ' : ', ';
+    return remaining === 1 ? ' e ' : ', ';
 }
 </script>
 
@@ -25,14 +25,14 @@ function separatorAfter(index: number): string {
                 <div class="site-footer__brand">
                     <a href="#home" class="site-footer__logo">
                         <StarMark class="site-footer__mark" />
-                        <span>Merry Christmas</span>
+                        <span>Feliz Natal</span>
                     </a>
                     <p class="site-footer__tagline">
-                        May the light of Christmas stay with you and your family all year long.
+                        Que a luz do Natal fique com você e sua família o ano inteiro.
                     </p>
                 </div>
 
-                <nav aria-label="Footer">
+                <nav aria-label="Rodapé">
                     <ul class="site-footer__links">
                         <li v-for="item in NAVIGATION" :key="item.id">
                             <a :href="`#${item.id}`" class="site-footer__link">{{ item.label }}</a>
@@ -42,7 +42,7 @@ function separatorAfter(index: number): string {
             </div>
 
             <div class="site-footer__signature">
-                <p class="site-footer__made">Written and developed by</p>
+                <p class="site-footer__made">Escrito e desenvolvido por</p>
                 <a :href="AUTHOR.url" class="site-footer__author" target="_blank" rel="noopener">
                     {{ AUTHOR.name }}
                     <ArrowUpRight class="site-footer__arrow" />
@@ -51,16 +51,16 @@ function separatorAfter(index: number): string {
 
             <div class="site-footer__bottom">
                 <p class="site-footer__credits">
-                    &copy; {{ year }}. Photos by
+                    &copy; {{ year }}. Fotos de
                     <template v-for="(credit, index) in PHOTO_CREDITS" :key="credit.name"
                         ><a :href="credit.url" target="_blank" rel="noopener">{{ credit.name }}</a
                         >{{ separatorAfter(index) }}</template
                     >
-                    on Unsplash.
+                    no Unsplash.
                 </p>
                 <button type="button" class="site-footer__replay" @click="replay">
                     <RotateCcw />
-                    Replay the star
+                    Rever a estrela
                 </button>
             </div>
         </div>

@@ -4,23 +4,23 @@ import { Gift, Sparkles, Users, UtensilsCrossed } from 'lucide-vue-next';
 const VALUES = [
     {
         icon: Users,
-        title: 'Being with family',
-        text: 'Home is less a place than the people in it. Christmas brings us back to them, and to the hugs we waited all year for.',
+        title: 'Estar em família',
+        text: 'Lar é menos um lugar e mais as pessoas que estão nele. O Natal nos traz de volta para elas e para os abraços que esperamos o ano inteiro.',
     },
     {
         icon: UtensilsCrossed,
-        title: 'Sharing moments',
-        text: 'A long dinner, old stories and new laughter. The memories we make around the table outlast every decoration.',
+        title: 'Compartilhar momentos',
+        text: 'Uma ceia demorada, histórias antigas e risadas novas. As memórias que criamos ao redor da mesa duram mais que qualquer enfeite.',
     },
     {
         icon: Gift,
-        title: 'Exchanging gifts',
-        text: 'A gift is a way of saying "I thought of you". What is given with love is worth far more than what it costs.',
+        title: 'Trocar presentes',
+        text: 'Um presente é um jeito de dizer "pensei em você". O que é dado com amor vale muito mais do que custa.',
     },
     {
         icon: Sparkles,
-        title: 'Doing it together',
-        text: 'Decorating the tree, cooking, singing slightly off key. Christmas is better when everyone has a part in it.',
+        title: 'Fazer tudo junto',
+        text: 'Montar a árvore, cozinhar, cantar meio desafinado. O Natal fica melhor quando todo mundo participa.',
     },
 ] as const;
 </script>
@@ -36,7 +36,7 @@ const VALUES = [
                         sizes="(min-width: 60rem) 30rem, 80vw"
                         width="1200"
                         height="1800"
-                        alt="A Christmas dinner table lit by candles, set for a family gathering"
+                        alt="Mesa de ceia de Natal iluminada por velas, posta para reunir a família"
                         loading="lazy"
                         decoding="async"
                     />
@@ -48,7 +48,7 @@ const VALUES = [
                         sizes="(min-width: 60rem) 18rem, 50vw"
                         width="1000"
                         height="667"
-                        alt="Hands offering a wrapped Christmas gift in front of a decorated tree"
+                        alt="Mãos oferecendo um presente embrulhado diante de uma árvore de Natal decorada"
                         loading="lazy"
                         decoding="async"
                     />
@@ -56,12 +56,13 @@ const VALUES = [
             </div>
 
             <div class="together__body">
-                <SectionHeading v-reveal eyebrow="What matters most" title-id="together-title">
+                <SectionHeading v-reveal eyebrow="O que mais importa" title-id="together-title">
                     <template #title>
-                        The best gifts are not under the tree. <em>They are around it.</em>
+                        Os melhores presentes não estão debaixo da árvore.
+                        <em>Estão ao redor dela.</em>
                     </template>
-                    Long before the first present is opened, the best part of Christmas has already
-                    begun: being together, giving our time and making room for the people we love.
+                    Muito antes de abrir o primeiro presente, a melhor parte do Natal já começou:
+                    estar junto, dar o nosso tempo e abrir espaço para as pessoas que amamos.
                 </SectionHeading>
 
                 <ul class="together__values">

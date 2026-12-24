@@ -42,10 +42,10 @@ useHead({
         <div class="site-header__bar container">
             <a href="#home" class="site-header__brand" @click="closeMenu">
                 <StarMark class="site-header__mark" />
-                <span>Merry Christmas</span>
+                <span>Feliz Natal</span>
             </a>
 
-            <nav class="site-header__nav" aria-label="Main">
+            <nav class="site-header__nav" aria-label="Principal">
                 <ul class="site-header__links">
                     <li v-for="item in NAVIGATION" :key="item.id">
                         <a
@@ -67,7 +67,7 @@ useHead({
                 class="site-header__cta"
             >
                 <Play />
-                Watch the film
+                Assista ao vídeo
             </BaseButton>
 
             <button
@@ -75,7 +75,7 @@ useHead({
                 class="site-header__toggle"
                 aria-controls="mobile-menu"
                 :aria-expanded="menuOpen"
-                :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
+                :aria-label="menuOpen ? 'Fechar menu' : 'Abrir menu'"
                 @click="toggleMenu"
             >
                 <X v-if="menuOpen" />
@@ -85,7 +85,7 @@ useHead({
 
         <Transition name="menu">
             <div v-if="menuOpen" id="mobile-menu" class="site-header__menu">
-                <nav class="site-header__menu-nav container" aria-label="Mobile">
+                <nav class="site-header__menu-nav container" aria-label="Menu de navegação">
                     <ol class="site-header__menu-links">
                         <li
                             v-for="(item, index) in NAVIGATION"
@@ -112,7 +112,7 @@ useHead({
                         @click="closeMenu"
                     >
                         <Play />
-                        Watch the film
+                        Assista ao vídeo
                     </BaseButton>
                 </nav>
             </div>

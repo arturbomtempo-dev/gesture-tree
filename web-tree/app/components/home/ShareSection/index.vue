@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Check, MessageCircle, Share2 } from 'lucide-vue-next';
 
-const SHARE_TEXT =
-    'Christmas is a time for love, family and hope. This is for you: Merry Christmas!';
+const SHARE_TEXT = 'O Natal é tempo de amor, família e esperança. Isto é para você: Feliz Natal!';
 
 const section = useTemplateRef<HTMLElement>('section');
 const pageUrl = ref('');
@@ -10,7 +9,7 @@ const seen = ref(false);
 const visible = useElementVisibility(section, { threshold: 0.35 });
 
 const { share, isSupported } = useShare(
-    computed(() => ({ title: 'Merry Christmas', text: SHARE_TEXT, url: pageUrl.value }))
+    computed(() => ({ title: 'Feliz Natal', text: SHARE_TEXT, url: pageUrl.value }))
 );
 const { copy, copied } = useClipboard({ copiedDuring: 2400, legacy: true });
 const mounted = useMounted();
@@ -22,10 +21,10 @@ const whatsappUrl = computed(
 
 const shareLabel = computed(() => {
     if (copied.value) {
-        return 'Link copied';
+        return 'Link copiado';
     }
 
-    return canShare.value ? 'Share this page' : 'Copy the link';
+    return canShare.value ? 'Compartilhar página' : 'Copiar link';
 });
 
 async function handleShare(): Promise<void> {
@@ -81,13 +80,13 @@ onMounted(() => {
 
         <div class="share__content container">
             <span class="share__star" aria-hidden="true" />
-            <p class="share__eyebrow">Pass the light on</p>
+            <p class="share__eyebrow">Passe a luz adiante</p>
             <h2 id="share-title" class="share__title">
-                <RevealText text="Merry Christmas" :active="seen" :delay="250" />
+                <RevealText text="Feliz Natal" :active="seen" :delay="250" />
             </h2>
             <p v-reveal="300" class="share__text">
-                Christmas grows when it is shared. Send this page to someone you love and wish them
-                a Merry Christmas, wherever they are tonight.
+                O Natal cresce quando é compartilhado. Envie esta página para alguém que você ama e
+                deseje um Feliz Natal, onde quer que essa pessoa esteja esta noite.
             </p>
             <div v-reveal="450" class="share__actions">
                 <BaseButton @click="handleShare">
@@ -97,10 +96,12 @@ onMounted(() => {
                 </BaseButton>
                 <BaseButton :href="whatsappUrl" variant="ghost" external>
                     <MessageCircle />
-                    Send on WhatsApp
+                    Enviar no WhatsApp
                 </BaseButton>
             </div>
-            <p class="sr-only" aria-live="polite">{{ copied ? 'Link copied to clipboard' : '' }}</p>
+            <p class="sr-only" aria-live="polite">
+                {{ copied ? 'Link copiado para a área de transferência' : '' }}
+            </p>
         </div>
     </section>
 </template>

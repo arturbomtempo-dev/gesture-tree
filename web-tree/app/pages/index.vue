@@ -1,7 +1,7 @@
 <script setup lang="ts">
-const TITLE = 'Merry Christmas';
+const TITLE = 'Feliz Natal';
 const DESCRIPTION =
-    'Christmas is a time for love, family and hope. Discover the true meaning of Christmas, from a tree made of light to the story of Bethlehem.';
+    'O Natal é tempo de amor, família e esperança. Descubra o verdadeiro sentido do Natal, de uma árvore feita de luz até a história de Belém.';
 
 useSeoMeta({
     title: TITLE,

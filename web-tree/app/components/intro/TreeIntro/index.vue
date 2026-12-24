@@ -83,7 +83,7 @@ onBeforeUnmount(() => {
                 ref="canvas"
                 class="tree-intro__canvas"
                 role="img"
-                aria-label="A Christmas tree made of characters grows, lights its star and bursts open"
+                aria-label="Uma árvore de Natal feita de caracteres cresce, acende a estrela e se abre em uma explosão de luz"
             />
             <canvas ref="bloom" class="tree-intro__bloom" aria-hidden="true" />
             <div class="tree-intro__vignette" aria-hidden="true" />
@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
                 :tabindex="skipReady && !revealed ? 0 : -1"
                 @click="skip"
             >
-                Skip intro
+                Pular intro
             </button>
         </div>
         <div class="tree-intro__flash" aria-hidden="true" />

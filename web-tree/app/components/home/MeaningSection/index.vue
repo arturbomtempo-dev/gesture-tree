@@ -7,42 +7,42 @@ import { AUTHOR, FILM } from '~/data/site';
     <section id="meaning" class="meaning section" aria-labelledby="meaning-title">
         <div class="meaning__glow" aria-hidden="true" />
         <div class="meaning__inner container">
-            <SectionHeading v-reveal eyebrow="The true meaning" title-id="meaning-title">
+            <SectionHeading v-reveal eyebrow="O verdadeiro significado" title-id="meaning-title">
                 <template #title>
-                    A child was born, and the world received <em>its light.</em>
+                    Um menino nasceu, e o mundo recebeu <em>a sua luz.</em>
                 </template>
             </SectionHeading>
 
             <div class="meaning__grid">
                 <article class="meaning__story">
                     <p v-reveal class="meaning__lead">
-                        Behind the lights, the songs and the gifts, Christmas celebrates the event
-                        that changed history: the birth of Jesus.
+                        Por trás das luzes, das músicas e dos presentes, o Natal celebra o
+                        acontecimento que mudou a história: o nascimento de Jesus.
                     </p>
                     <p v-reveal>
-                        More than two thousand years ago, in the small town of Bethlehem, God chose
-                        to come close to us. Not in a palace, but in a manger, born to a humble
-                        family who had nowhere else to stay.
+                        Há mais de dois mil anos, na pequena cidade de Belém, Deus escolheu se
+                        aproximar de nós. Não em um palácio, mas em uma manjedoura, nascido em uma
+                        família humilde que não tinha onde ficar.
                     </p>
                     <p v-reveal>
-                        That is the heart of Christmas. It is the story of a love that comes down to
-                        meet us exactly where we are. Jesus came to bring peace to the restless,
-                        forgiveness to the broken and hope to everyone. Every gift we exchange is a
-                        small echo of the greatest gift ever given.
+                        Esse é o coração do Natal. É a história de um amor que desce para nos
+                        encontrar exatamente onde estamos. Jesus veio trazer paz aos inquietos,
+                        perdão aos feridos e esperança para todos. Cada presente que trocamos é um
+                        pequeno eco do maior presente já dado.
                     </p>
                     <blockquote v-reveal class="meaning__quote">
                         <p>
-                            "Do not be afraid. I bring you good news that will cause great joy for
-                            all the people. Today in the town of David a Savior has been born to
-                            you; he is the Messiah, the Lord."
+                            "Não tenham medo. Estou lhes trazendo boas novas de grande alegria, que
+                            são para todo o povo: Hoje, na cidade de Davi, lhes nasceu o Salvador,
+                            que é Cristo, o Senhor."
                         </p>
-                        <cite class="meaning__cite">Luke 2:10-11</cite>
+                        <cite class="meaning__cite">Lucas 2:10-11</cite>
                     </blockquote>
                     <p v-reveal>
-                        The star that opened this page recalls the star over Bethlehem, the light
-                        that guided the wise men to the child. It still points the way today: to
-                        love one another, to be generous, and to make room for Jesus in our homes
-                        and in our hearts.
+                        A estrela que abriu esta página lembra a estrela de Belém, a luz que guiou
+                        os magos até o menino. Ela ainda aponta o caminho hoje: amar uns aos outros,
+                        ser generosos e abrir espaço para Jesus em nossas casas e em nossos
+                        corações.
                     </p>
                 </article>
 
@@ -50,11 +50,11 @@ import { AUTHOR, FILM } from '~/data/site';
                     <div v-reveal="150" class="meaning__film-card">
                         <VideoEmbed :title="FILM.title" :video-id="FILM.youtubeId" />
                         <div class="meaning__film-copy">
-                            <p class="meaning__film-label">A short film by {{ AUTHOR.name }}</p>
+                            <p class="meaning__film-label">Um vídeo de {{ AUTHOR.name }}</p>
                             <h3 id="film-title" class="meaning__film-title">{{ FILM.title }}</h3>
                             <p class="meaning__film-text">
-                                Watch the short film I created to share this message: the story
-                                behind Christmas, told in a few minutes and from the heart.
+                                Assista ao vídeo que eu criei para compartilhar essa mensagem: a
+                                história por trás do Natal, contada em poucos minutos e de coração.
                             </p>
                         </div>
                     </div>
