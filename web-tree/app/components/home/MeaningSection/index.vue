@@ -50,7 +50,7 @@ import { AUTHOR, FILM } from '~/data/site';
                     <div v-reveal="150" class="meaning__film-card">
                         <VideoEmbed :title="FILM.title" :video-id="FILM.youtubeId" />
                         <div class="meaning__film-copy">
-                            <p class="meaning__film-label">Animação criada com IA</p>
+                            <p class="meaning__film-label">Assista ao vídeo</p>
                             <h3 id="film-title" class="meaning__film-title">{{ FILM.title }}</h3>
                             <p class="meaning__film-text">
                                 Um vídeo idealizado e roteirizado por {{ AUTHOR.name }} para
