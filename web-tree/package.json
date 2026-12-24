@@ -8,14 +8,18 @@
         "generate": "nuxt generate",
         "preview": "nuxt preview",
         "postinstall": "nuxt prepare",
-        "format": "prettier --write ."
+        "format": "prettier --write .",
+        "typecheck": "nuxt typecheck"
     },
     "dependencies": {
+        "@nuxt/fonts": "^1.2.2",
         "nuxt": "^4.7.1",
         "vue": "^3.5.46",
         "vue-router": "^5.5.3"
     },
     "devDependencies": {
-        "prettier": "^3.10.3"
+        "prettier": "^3.10.3",
+        "typescript": "^6.0.3",
+        "vue-tsc": "^3.4.4"
     }
 }
