@@ -34,17 +34,14 @@ const { revealed } = useIntro();
         <div class="hero__shade" aria-hidden="true" />
 
         <div class="hero__content container">
-            <p class="hero__eyebrow hero__step">
-                <span class="hero__dot" aria-hidden="true" />
-                Feliz Natal
-            </p>
+            <p class="hero__eyebrow hero__step">Feliz Natal</p>
             <h1 id="hero-title" class="hero__title hero__step">
                 <span class="hero__title-line">O Natal é tempo de</span>
                 <RotatingWord :words="WORDS" :active="revealed" class="hero__word" />
             </h1>
             <p class="hero__lead hero__step">
-                Uma época para desacelerar, voltar para casa e lembrar do que realmente importa: as
-                pessoas que amamos e a luz que nasceu para todos nós.
+                Uma época para desacelerar, estar perto de quem amamos e lembrar do que realmente
+                importa: o amor que nasceu em uma manjedoura para iluminar a todos nós.
             </p>
             <div class="hero__actions hero__step">
                 <BaseButton href="#meaning">Descubra o significado</BaseButton>
@@ -129,26 +126,13 @@ const { revealed } = useIntro();
 .hero__eyebrow {
     --step-delay: 0.35s;
 
-    display: inline-flex;
-    align-items: center;
-    gap: 0.85rem;
+    padding-left: 0.32em;
     font-family: var(--font-mono);
     font-size: 0.74rem;
     font-weight: 700;
     letter-spacing: 0.32em;
     text-transform: uppercase;
     color: var(--color-gold);
-}
-
-.hero__dot {
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: 50%;
-    background: var(--color-gold);
-    box-shadow:
-        0 0 10px 2px rgb(236 200 130 / 0.7),
-        0 0 36px 10px rgb(236 200 130 / 0.2);
-    animation: breathe 3.6s ease-in-out infinite;
 }
 
 .hero__title {
@@ -226,19 +210,6 @@ const { revealed } = useIntro();
     animation: nudge 2.4s ease-in-out infinite;
 }
 
-@keyframes breathe {
-    0%,
-    100% {
-        opacity: 1;
-        transform: scale(1);
-    }
-
-    50% {
-        opacity: 0.55;
-        transform: scale(0.8);
-    }
-}
-
 @keyframes nudge {
     0%,
     100% {
@@ -274,7 +245,6 @@ const { revealed } = useIntro();
         transition: opacity 0.6s ease;
     }
 
-    .hero__dot,
     .hero__scroll-icon {
         animation: none;
     }

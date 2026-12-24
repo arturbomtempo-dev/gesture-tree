@@ -50,11 +50,11 @@ import { AUTHOR, FILM } from '~/data/site';
                     <div v-reveal="150" class="meaning__film-card">
                         <VideoEmbed :title="FILM.title" :video-id="FILM.youtubeId" />
                         <div class="meaning__film-copy">
-                            <p class="meaning__film-label">Um vídeo de {{ AUTHOR.name }}</p>
+                            <p class="meaning__film-label">Animação criada com IA</p>
                             <h3 id="film-title" class="meaning__film-title">{{ FILM.title }}</h3>
                             <p class="meaning__film-text">
-                                Assista ao vídeo que eu criei para compartilhar essa mensagem: a
-                                história por trás do Natal, contada em poucos minutos e de coração.
+                                Um vídeo idealizado e roteirizado por {{ AUTHOR.name }} para
+                                mostrar, em poucos minutos, o verdadeiro significado do Natal.
                             </p>
                         </div>
                     </div>
