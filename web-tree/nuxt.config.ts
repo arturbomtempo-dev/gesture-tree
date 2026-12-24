@@ -3,6 +3,7 @@ export default defineNuxtConfig({
     devtools: { enabled: true },
     modules: ['@nuxt/fonts'],
     css: ['~/assets/css/main.css'],
+    components: [{ path: '~/components', pathPrefix: false }],
     app: {
         head: {
             htmlAttrs: { lang: 'en' },

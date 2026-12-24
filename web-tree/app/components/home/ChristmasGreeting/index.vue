@@ -41,7 +41,6 @@ const { revealed } = useIntro();
 }
 
 .greeting__title {
-    margin: 0;
     font-family: var(--font-display);
     font-size: clamp(3.25rem, 12vw, 9.5rem);
     font-weight: 300;
