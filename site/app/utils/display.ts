@@ -18,3 +18,14 @@ export async function loadFont(family: string, weight = 700): Promise<void> {
 
     await Promise.race([loading, timeout]);
 }
+
+export function waitForIdle(timeout: number): Promise<void> {
+    return new Promise((resolve) => {
+        if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(() => resolve(), { timeout });
+            return;
+        }
+
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+}

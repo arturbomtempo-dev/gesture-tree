@@ -144,6 +144,41 @@ export class TreeRenderer {
         context.globalCompositeOperation = 'source-over';
     }
 
+    prime(frame: FrameState, budget: number): void {
+        const { view, atlas } = this;
+
+        if (!view || !atlas) {
+            return;
+        }
+
+        const camera = createCamera(frame.yaw, frame.pitch);
+
+        let remaining = budget;
+
+        this.updateGroups(frame);
+        this.rasterize(view, frame, camera);
+
+        for (let position = 0; position < this.touchedCount; position++) {
+            const cell = this.touched[position];
+            const index = this.owner[cell];
+
+            this.owner[cell] = -1;
+
+            if (remaining <= 0) {
+                continue;
+            }
+
+            const glyph = this.shade(index, frame, camera);
+            const visible = glyph !== Glyph.Space && this.red + this.green + this.blue >= 0.03;
+
+            if (visible && atlas.prime(colorKey(glyph, this.red, this.green, this.blue))) {
+                remaining -= 1;
+            }
+        }
+
+        this.touchedCount = 0;
+    }
+
     private updateGroups(frame: FrameState): void {
         const { groups } = this.scene;
         const { story, clock } = frame;

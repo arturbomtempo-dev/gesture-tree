@@ -47,6 +47,11 @@ const END_PITCH = 0.24;
 const STAR_SEED = 25;
 const SNOW_SEED = 31;
 const REFERENCE_TREE_CELLS = 6400;
+const WARMUP_STORIES = [
+    1.6, 1.8, 2.0, 2.3, 2.7, 3.2, 3.8, 4.3, 4.7, 5.0, 5.3, 5.6, 5.9, 6.2, 6.6, 7.0, 7.5,
+] as const;
+const WARMUP_SPIN = 0.6;
+const WARMUP_GLYPH_BUDGET = 40;
 
 export class ChristmasTreeIntro {
     private readonly context: CanvasRenderingContext2D;
@@ -64,6 +69,7 @@ export class ChristmasTreeIntro {
     private frameRequest = 0;
     private lastTime: number | null = null;
     private completed = false;
+    private warmupIndex = 0;
 
     constructor(
         private readonly canvas: HTMLCanvasElement,
@@ -152,6 +158,7 @@ export class ChristmasTreeIntro {
         }
 
         this.advance(step);
+        this.warmUp();
         this.draw();
 
         if (this.shockwave?.finished && !this.completed) {
@@ -176,6 +183,28 @@ export class ChristmasTreeIntro {
             this.shockwave.elapsed += step;
             this.emitReveal(this.view, this.shockwave);
         }
+    }
+
+    private warmUp(): void {
+        if (!this.renderer || this.shockwave || this.story >= Timeline.needles.start) {
+            return;
+        }
+
+        const story = WARMUP_STORIES[this.warmupIndex % WARMUP_STORIES.length];
+
+        this.warmupIndex += 1;
+        this.renderer.prime(
+            {
+                story,
+                clock: story,
+                yaw: this.yaw + (story - this.story) * WARMUP_SPIN,
+                pitch: this.pitchAt(story),
+                charge: clamp01(1 - (this.burstAt - story) / CHARGE_TIME),
+                starAge: null,
+                shockwave: null,
+            },
+            WARMUP_GLYPH_BUDGET
+        );
     }
 
     private draw(): void {
@@ -212,7 +241,11 @@ export class ChristmasTreeIntro {
     }
 
     private get pitch(): number {
-        return lerp(START_PITCH, END_PITCH, easeInOutSine(this.story / Timeline.ornaments.end));
+        return this.pitchAt(this.story);
+    }
+
+    private pitchAt(story: number): number {
+        return lerp(START_PITCH, END_PITCH, easeInOutSine(story / Timeline.ornaments.end));
     }
 
     private get charge(): number {

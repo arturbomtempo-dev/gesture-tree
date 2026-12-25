@@ -3,8 +3,8 @@ const CONSTRAINED_MAX_RESOLUTION = 1.5;
 const CONSTRAINED_CORES = 4;
 const CONSTRAINED_MEMORY = 4;
 const SLOW_FRAME_MS = 24;
-const SAMPLE_FRAMES = 30;
-const SETTLE_FRAMES = 20;
+const SAMPLE_FRAMES = 20;
+const SETTLE_FRAMES = 8;
 const MAX_TRUSTED_FRAME_MS = 250;
 
 interface DeviceNavigator extends Navigator {

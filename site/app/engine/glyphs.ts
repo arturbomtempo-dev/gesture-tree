@@ -39,8 +39,8 @@ export const colorKey = (glyph: number, red: number, green: number, blue: number
     glyph * 4096 + ((quantize(red) << 8) | (quantize(green) << 4) | quantize(blue));
 
 const SHEET_COLUMNS = 64;
-const SHEET_ROWS = 64;
-const CAPACITY = SHEET_COLUMNS * SHEET_ROWS;
+const MAX_SHEET_ROWS = 128;
+const MAX_SHEET_HEIGHT = 4096;
 
 export class GlyphAtlas {
     private readonly sheet: HTMLCanvasElement;
@@ -50,13 +50,18 @@ export class GlyphAtlas {
     private readonly slotHeight: number;
     private readonly offsetX: number;
     private readonly offsetY: number;
+    private readonly capacity: number;
 
     constructor(cellWidth: number, cellHeight: number, fontFamily: string) {
         this.slotWidth = Math.ceil(cellWidth * 2);
         this.slotHeight = Math.ceil(cellHeight * 1.5);
         this.offsetX = Math.round((this.slotWidth - cellWidth) / 2);
         this.offsetY = Math.round((this.slotHeight - cellHeight) / 2);
-        this.sheet = createCanvas(this.slotWidth * SHEET_COLUMNS, this.slotHeight * SHEET_ROWS);
+
+        const rows = Math.min(MAX_SHEET_ROWS, Math.floor(MAX_SHEET_HEIGHT / this.slotHeight));
+
+        this.capacity = SHEET_COLUMNS * rows;
+        this.sheet = createCanvas(this.slotWidth * SHEET_COLUMNS, this.slotHeight * rows);
         this.context = getContext2d(this.sheet);
         this.context.font = `700 ${Math.round(cellHeight * 1.12)}px ${fontFamily}`;
         this.context.textAlign = 'center';
@@ -80,8 +85,18 @@ export class GlyphAtlas {
         );
     }
 
+    prime(key: number): boolean {
+        if (this.slots.has(key)) {
+            return false;
+        }
+
+        this.render(key);
+
+        return true;
+    }
+
     private render(key: number): number {
-        if (this.slots.size >= CAPACITY) {
+        if (this.slots.size >= this.capacity) {
             this.slots.clear();
             this.context.clearRect(0, 0, this.sheet.width, this.sheet.height);
         }

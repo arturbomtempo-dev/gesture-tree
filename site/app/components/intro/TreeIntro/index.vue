@@ -2,6 +2,7 @@
 import { ChristmasTreeIntro, type RevealFrame } from '~/engine/intro';
 
 const SKIP_DELAY = 1600;
+const IDLE_TIMEOUT = 600;
 
 const { revealed, beginReveal, finish } = useIntro();
 const root = useTemplateRef<HTMLElement>('root');
@@ -52,6 +53,7 @@ onMounted(async () => {
     const fontFamily = readCssVariable('--font-mono', 'monospace');
 
     await loadFont(fontFamily);
+    await waitForIdle(IDLE_TIMEOUT);
 
     if (!root.value || !canvas.value || !bloom.value) {
         return;
