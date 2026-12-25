@@ -314,8 +314,7 @@ export class TreeRenderer {
                 continue;
             }
 
-            atlas.draw(
-                context,
+            atlas.queue(
                 colorKey(glyph, this.red, this.green, this.blue),
                 (cell % columns) * cellWidth,
                 Math.floor(cell / columns) * cellHeight
@@ -323,6 +322,7 @@ export class TreeRenderer {
         }
 
         this.touchedCount = 0;
+        atlas.flush(context);
     }
 
     private isDissolved(cell: number, index: number, wave: Shockwave | null): boolean {
@@ -658,8 +658,7 @@ export class TreeRenderer {
                 const tone = 1.25 - 0.5 * relative;
                 const light = 0.6 * (1 - relative) + flash;
 
-                atlas.draw(
-                    context,
+                atlas.queue(
                     colorKey(
                         glyph,
                         GOLD[0] * tone + light,
@@ -671,6 +670,8 @@ export class TreeRenderer {
                 );
             }
         }
+
+        atlas.flush(context);
     }
 
     private drawShockwave(
@@ -734,14 +735,15 @@ export class TreeRenderer {
 
                 const glyph = BITS[Math.floor(frame.clock * 26 + step * 1.7 + ringIndex * 5) & 1];
 
-                atlas.draw(
-                    context,
+                atlas.queue(
                     colorKey(glyph, red * intensity, green * intensity, blue * intensity),
                     Math.floor(x / cellWidth) * cellWidth,
                     Math.floor(y / cellHeight) * cellHeight
                 );
             }
         });
+
+        atlas.flush(context);
     }
 
     private drawSeed(
@@ -837,8 +839,7 @@ export class TreeRenderer {
                     relative < 0.45 ? Glyph.At : relative < 0.8 ? Glyph.BigO : Glyph.SmallO;
                 const tone = 1.3 - 0.4 * relative;
 
-                atlas.draw(
-                    context,
+                atlas.queue(
                     colorKey(
                         glyph,
                         SEED_COLOR[0] * tone + 0.25,
@@ -850,6 +851,8 @@ export class TreeRenderer {
                 );
             }
         }
+
+        atlas.flush(context);
     }
 
     private drawSplash(

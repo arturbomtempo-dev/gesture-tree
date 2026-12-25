@@ -35,7 +35,7 @@ interface Viewport {
     pixelRatio: number;
 }
 
-const MAX_STEP = 1 / 20;
+const MAX_STEP = 1 / 8;
 const BLOOM_DOWNSCALE = 6;
 const CHARGE_TIME = 0.9;
 const STAR_FADE_IN = 1.5;
