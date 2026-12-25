@@ -1,42 +1,258 @@
-# 🎄 Gesture Tree
+# Gesture Tree
 
-<div align="justify">
-A Christmas project in two parts, both built around a 3D tree made entirely of characters. The original <b>Gesture Tree</b> is a desktop app in Python where you build, decorate and light the tree in the air with your own hand through the webcam. The <b>site</b> brings the same tree to the browser as an animated intro that opens a page about the true meaning of Christmas, with a personalized greeting you can send to the people you love.
-</div>
-
-<br>
-
-<p align="center">
-  <img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/demos/gesture-tree/demo.gif" alt="Gesture Tree demo: a 3D Christmas tree made of characters being planted, built, decorated and lit with hand gestures in front of a webcam" width="100%">
-</p>
-
----
-
-## 📦 Projects
-
-| Folder | Project | Stack |
-| --- | --- | --- |
-| [`gesture-tree/`](./gesture-tree) | Interactive tree controlled by hand gestures through the webcam | Python, pygame-ce, NumPy, MediaPipe, OpenCV |
-| [`site/`](./site) | Christmas website with the tree as an animated intro and personalized greetings | Nuxt 4, Vue 3, TypeScript, Canvas 2D |
+<table>
+  <tr>
+    <td width="800px">
+      <div align="justify">
+        <b>Gesture Tree</b> started as an interactive Christmas card and now brings two projects together in a single repository. The first is a <b>Python desktop app</b> in which the viewer builds their own tree with hand gestures in front of the camera: <i>opening the hand</i> plants the tree, <i>twirling the index finger</i> grows and decorates it, <i>pinching</i> lights the star and <i>pointing down</i> drops the gifts. The second is a <b>Nuxt website</b>, live at <a href="https://xmas26.arturbomtempo.dev/">xmas26.arturbomtempo.dev</a>, which opens with the same character tree growing on screen and bursting into light to reveal a page about the birth of Jesus, featuring an original video and a personalized greeting card to send to the people you love. Both share the same visual language: a 3D point cloud projected onto a grid of shaded, colored characters, with glow, falling snow and twinkling stars.
+      </div>
+    </td>
+    <td>
+      <div>
+        <img src="https://xmas26.arturbomtempo.dev/apple-touch-icon.png" alt="Gesture Tree logo" width="120px"/>
+      </div>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 🖐️ Gesture Tree
+## 🚧 Project Status
 
-The full documentation, with gestures, architecture, options and tests, is in [`gesture-tree/README.md`](./gesture-tree/README.md).
+[![Status](https://img.shields.io/badge/Status-Complete-2ea44f?style=for-the-badge)](https://xmas26.arturbomtempo.dev/)
+[![Version](https://img.shields.io/badge/Version-2026.12.25-007ec6?style=for-the-badge)](https://github.com/arturbomtempo-dev/gesture-tree)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fxmas26.arturbomtempo.dev&style=for-the-badge&label=Website&up_message=online&logo=vercel)](https://xmas26.arturbomtempo.dev/)
+[![Tests](https://img.shields.io/badge/Tests-120_passing-2ea44f?style=for-the-badge&logo=pytest&logoColor=white)](#-testing-and-code-quality)
+[![License](https://img.shields.io/badge/License-MIT-007ec6?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](#-license)
+
+![Python](https://img.shields.io/badge/Python-3.10+-007ec6?style=for-the-badge&logo=python&logoColor=white)
+![pygame-ce](https://img.shields.io/badge/pygame--ce-2.5-007ec6?style=for-the-badge&logo=python&logoColor=white)
+![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10-007ec6?style=for-the-badge&logo=google&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-4.9+-007ec6?style=for-the-badge&logo=opencv&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-1.26+-007ec6?style=for-the-badge&logo=numpy&logoColor=white)
+![Nuxt](https://img.shields.io/badge/Nuxt-4.7-007ec6?style=for-the-badge&logo=nuxt&logoColor=white)
+![Vue](https://img.shields.io/badge/Vue-3.5-007ec6?style=for-the-badge&logo=vuedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-007ec6?style=for-the-badge&logo=typescript&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-007ec6?style=for-the-badge&logo=vercel&logoColor=white)
+
+![Last commit](https://img.shields.io/github/last-commit/arturbomtempo-dev/gesture-tree?style=for-the-badge&logo=github)
+![Repository size](https://img.shields.io/github/repo-size/arturbomtempo-dev/gesture-tree?style=for-the-badge&logo=github)
+![Languages](https://img.shields.io/github/languages/count/arturbomtempo-dev/gesture-tree?style=for-the-badge&logo=github)
+
+---
+
+## 📚 Table of Contents
+
+- [Useful Links](#-useful-links)
+- [About the Project](#-about-the-project)
+- [Key Features](#-key-features)
+  - [Gesture App](#gesture-app)
+  - [Website](#website)
+- [Tech Stack](#-tech-stack)
+  - [Gesture App (Python)](#gesture-app-python)
+  - [Website (Nuxt)](#website-nuxt)
+  - [Infrastructure and Tooling](#infrastructure-and-tooling)
+- [Architecture](#-architecture)
+  - [Gesture App](#gesture-app-1)
+  - [Website](#website-1)
+- [Getting Started](#-getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Cloning the Repository](#cloning-the-repository)
+  - [Running the Gesture App](#running-the-gesture-app)
+  - [Running the Website](#running-the-website)
+  - [Environment Variables](#environment-variables)
+- [Deployment](#-deployment)
+- [Project Structure](#-project-structure)
+- [Demo](#-demo)
+- [Testing and Code Quality](#-testing-and-code-quality)
+- [References](#-references)
+- [Author](#-author)
+- [Contributing](#-contributing)
+- [License](#-license)
+
+---
+
+## 🔗 Useful Links
+
+- **Live website:** [xmas26.arturbomtempo.dev](https://xmas26.arturbomtempo.dev/)
+- **Personalized link example:** [xmas26.arturbomtempo.dev/?para=Maria](https://xmas26.arturbomtempo.dev/?para=Maria)
+- **Website video:** [O nascimento de Jesus: a promessa que atravessou gerações](https://youtu.be/dKx2m4u5HhQ) (in Portuguese)
+- **Full gesture app documentation:** [gesture-tree/README.md](./gesture-tree/README.md)
+
+---
+
+## 📝 About the Project
+
+The project began with a simple question: how can a Christmas card become something you experience instead of something you just watch? The answer was the **gesture app**. Whoever stands in front of the camera builds their own tree with their hands, at their own pace. Once the tree is decorated there is no mandatory order: the star, the gifts, the camera angle, the zoom and the spin all work independently.
+
+The main technical challenge was making gestures respond at the natural pace of the hand without ever being mistaken for one another. A real finger twirl, for example, does not look like a circle to the camera, because the fingertip keeps moving towards and away from the lens. The app therefore measures rotation from the fingertip's own recent motion, after stretching that motion back into a round shape. The result is a tree that grows at the speed of the twirl, stops right after the finger stops and turns the same way the finger appears to turn on screen.
+
+The **website** brings the experience to anyone, with no camera and nothing to install. The same character tree is drawn with Canvas 2D: it grows, lights its star and opens into a wave of light that reveals the page. From there, the content focuses on what Christmas truly celebrates: the birth of Jesus, time with family and love that is meant to be shared. Anyone can create a link with someone's name (`?para=Name`), and the greeting, the page title and the WhatsApp link preview will all address that person by name. The website content is written in Brazilian Portuguese.
+
+This is a personal project: a Christmas gift in the form of code, made to be shared with friends and family, and a study in real time rendering, computer vision and web performance.
+
+---
+
+## ✨ Key Features
+
+### Gesture App
+
+- **3D tree made of characters:** the trunk, branches, lights, ornaments, gifts and snow form a 3D point cloud projected onto a character grid with shading, color and glow.
+- **Built at the pace of your hand:** the tree grows and gets decorated while the index finger twirls, speeds up with faster twirls and stops right after the hand does.
+- **Independent controls:** once the tree is decorated, the star, gifts, camera, zoom and spin work in any order.
+- **Two hands at once:** each hand is tracked separately, and two open hands control the zoom.
+- **Free camera and spin with momentum:** the view from above or below stays where it was left, and the tree spins like a flywheel, keeping some of its momentum.
+- **Animated finale:** the words **MERRY CHRISTMAS** decode out of bits, followed by a customizable message and signature.
+- **Automatic mode:** the full show plays by itself with no camera, which is ideal for presentations and recordings.
+
+| Gesture | How to do it | What it does |
+| :--- | :--- | :--- |
+| **Open hand** | Show an open hand and hold it still for a moment | A spark of light falls and plants the base of the tree |
+| **Index twirl** | Point your index finger and draw circles in the air | Builds and decorates the tree; once built, spins it |
+| **Pinch** | Bring the tips of the thumb and index finger together, like an "OK" sign | Lights the star |
+| **Point down** | Point your index finger down, or make a short downward move with it | Drops the gifts |
+| **Closed hand** | Make a fist and move it up or down | Shows the tree from below or from above |
+| **Two open hands** | Spread both hands apart or bring them together | Zooms in or out |
+
+### Website
+
+- **Animated Canvas 2D intro:** a seed of light falls, a bed of snow forms, the tree grows in characters, receives lights and ornaments, lights its star and bursts into a wave of light that reveals the page.
+- **Lightweight on mobile:** scene density adapts to the screen size, resolution drops automatically on slower devices and the intro waits for the browser to become idle before starting, so the animation stays smooth.
+- **Accessible:** a "Skip intro" button (or the `Esc` key), plus support for the system's reduced motion preference, which skips the animation automatically.
+- **Personalized greeting:** the `?para=Name` query parameter changes the greeting ("Feliz Natal, Name!"), the page title and the description used in link previews.
+- **Shareable greeting card:** the final section builds the personalized link from a name, with buttons to copy it or send it through WhatsApp.
+- **Content about the meaning of Christmas:** sections about time with family, the birth of Jesus (including the passage from Luke 2:10-11) and an original embedded YouTube video that only loads the player when clicked.
+- **SEO and link previews:** Open Graph and Twitter metadata, a custom preview image, a canonical link and iOS icons.
+- **Fully responsive:** a mobile first layout with its own menu and WebP images optimized for each screen size.
+
+---
+
+## 🛠 Tech Stack
+
+### Gesture App (Python)
+
+- **Language:** [Python](https://www.python.org/) 3.10 or newer
+- **Window, drawing and input:** [pygame-ce](https://pyga.me/) 2.5
+- **Vectorized 3D scene and rendering:** [NumPy](https://numpy.org/) 1.26 or newer
+- **Hand tracking:** [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) 0.10 (21 landmarks per hand, up to two hands)
+- **Webcam capture:** [OpenCV](https://opencv.org/) 4.9 or newer
+- **Camera names on macOS:** [PyObjC AVFoundation](https://pyobjc.readthedocs.io/)
+
+### Website (Nuxt)
+
+- **Framework:** [Nuxt](https://nuxt.com/) 4 with [Vue](https://vuejs.org/) 3 (Composition API and `<script setup>`)
+- **Language:** [TypeScript](https://www.typescriptlang.org/) 6
+- **Animation:** plain Canvas 2D with a custom engine in `site/app/engine`, no animation libraries
+- **Styling:** component scoped CSS, BEM naming and global CSS custom properties
+- **Utilities:** [VueUse](https://vueuse.org/) and [Lucide](https://lucide.dev/) icons
+- **Fonts:** [@nuxt/fonts](https://fonts.nuxt.com/) with JetBrains Mono, Fraunces and Inter
+
+### Infrastructure and Tooling
+
+- **Website hosting:** [Vercel](https://vercel.com/)
+- **Python quality:** [Ruff](https://docs.astral.sh/ruff/) and [pytest](https://docs.pytest.org/)
+- **Website quality:** [Prettier](https://prettier.io/) and [vue-tsc](https://github.com/vuejs/language-tools) for type checking
+
+---
+
+## 🏗 Architecture
+
+The repository is a simple monorepo with two independent projects, each with its own dependencies and commands. They share no code, only the visual idea: a 3D point cloud that is rotated, projected and converted into colored characters using a depth buffer per cell.
+
+### Gesture App
+
+The app is a single Python package, `xmas`, split into modules with clear and separate responsibilities. Input, interpretation, scene state and drawing never mix.
+
+```
+Webcam ─▶ camera.py ─▶ gestures.py ─▶ director.py ─▶ renderer.py ─▶ Screen
+          landmarks     gestures       scene state    colored characters
+```
+
+- **`camera.py`:** captures the webcam and runs MediaPipe on a background thread, so the window opens instantly and never stalls.
+- **`gestures.py`:** turns the 21 landmarks of each hand into gestures, with a dedicated recognizer per hand.
+- **`director.py`:** drives the show from the gestures: how much of the tree has been built, the star, the camera, the zoom and the spin with momentum.
+- **`geometry.py` and `renderer.py`:** generate the scene as a point cloud and convert it into characters, fully vectorized with NumPy.
+- **`effects.py`, `title.py` and `hud.py`:** sky, snow, bloom, the animated finale and the minimal interface.
+
+A central design decision is separating the **target** from the **playhead**: gestures move the target, and the playhead chases it at a limited speed. The tree therefore grows at the pace of the hand while the animation always stays smooth. Every module and the gesture recognition rules are covered in detail in the [app documentation](./gesture-tree/README.md).
+
+### Website
+
+The website is a single page Nuxt application, with components organized by domain and an animation engine written in plain TypeScript, independent of Vue.
+
+```
+TreeIntro (Vue) ─▶ ChristmasTreeIntro ─▶ TreeRenderer ─▶ GlyphAtlas ─▶ Canvas
+                   clock and camera      depth buffer     glyph
+                                         and shading      cache
+```
+
+- **`engine/scene.ts`:** builds the scene (snow, trunk, branches, ornaments and lights) as typed arrays sorted by the moment each point appears.
+- **`engine/renderer.ts`:** projects the points, resolves depth per cell, shades them and draws each character.
+- **`engine/glyphs.ts`:** caches every character and color combination in small atlas pages, rendering missing glyphs before drawing so WebKit on iPhone stays smooth.
+- **`engine/quality.ts`:** measures frame times and lowers resolution and bloom on slower devices.
+- **`engine/intro.ts`:** controls the timeline, the camera and the final shockwave, which becomes a CSS mask that reveals the page.
+- **`composables/`:** intro state, recipient name (`?para=`), active menu section and the public site URL.
+- **`components/`:** `intro`, `layout` (header, footer and night sky), `home` (page sections) and `common` (buttons, headings and video).
+
+---
+
+## 🔧 Getting Started
+
+### Prerequisites
+
+- **Python** 3.10 or newer, for the gesture app.
+- **A webcam** (optional): without one, use the automatic mode.
+- **Node.js** 20 or newer and **npm**, for the website.
+- **An internet connection on the first app run,** to install the dependencies and download the MediaPipe hand model (about 8 MB).
+- **Camera permission on macOS:** allow camera access for the Terminal or your editor in **System Settings > Privacy & Security > Camera**.
+
+### Cloning the Repository
+
+```bash
+git clone https://github.com/arturbomtempo-dev/gesture-tree.git
+cd gesture-tree
+```
+
+### Running the Gesture App
 
 ```bash
 cd gesture-tree
 python3 main.py
 ```
 
-On the first run, `main.py` creates a virtual environment and installs the dependencies automatically.
+On the first run, `main.py` creates a virtual environment (`.venv`) and installs the dependencies automatically. Later runs open the window right away.
 
----
+To set up the environment manually:
 
-## 🌐 Site
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python3 main.py
+```
 
-A single page experience in Brazilian Portuguese. A tree of characters grows on the screen, lights its star and bursts into light to reveal the page. Adding `?para=Name` to the address personalizes the greeting, the page title and the link preview, and the share section builds that link for you.
+Some useful options:
+
+```bash
+python3 main.py --fullscreen
+python3 main.py --auto --message "Happy holidays to the whole team!"
+python3 main.py --list-cameras
+python3 main.py --camera 1
+```
+
+| Key or action | Function |
+| :--- | :--- |
+| `Enter` | Plays the full show in automatic mode |
+| `Space` | Pauses or resumes |
+| `R` | Restarts the scene |
+| `C` | Switches to the next camera |
+| `F` | Toggles fullscreen |
+| `S` | Saves the current frame as a PNG on the Desktop |
+| `Esc` or `Q` | Quits |
+| Mouse drag | Rotates and tilts the tree |
+| Mouse wheel | Zooms |
+
+### Running the Website
 
 ```bash
 cd site
@@ -44,42 +260,197 @@ npm install
 npm run dev
 ```
 
+The website is available at **http://localhost:3000**. To try the personalization, open **http://localhost:3000/?para=Maria**.
+
 | Command | Description |
-| --- | --- |
-| `npm run dev` | Starts the development server at `http://localhost:3000` |
-| `npm run build` | Builds the site for production |
+| :--- | :--- |
+| `npm run dev` | Starts the development server with hot reload |
+| `npm run build` | Builds the production version into `.output/` |
 | `npm run preview` | Serves the production build locally |
+| `npm run generate` | Generates the website as static files |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run format` | Formats the code with Prettier |
 
-Set `NUXT_PUBLIC_SITE_URL` to the public address of the site so shared links and preview images point to the right domain. See [`site/.env.example`](./site/.env.example).
+> [!TIP]
+> To watch the intro again during development, just reload the page. If reduced motion is enabled in your system settings, the intro is skipped on purpose.
+
+### Environment Variables
+
+Only the website uses environment variables. Copy the example file and set your domain:
+
+```bash
+cd site
+cp .env.example .env
+```
+
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `NUXT_PUBLIC_SITE_URL` | Public address of the website, used for the canonical link, shared links and the preview image. When it is not set, the website falls back to the request origin. | `https://xmas26.arturbomtempo.dev` |
+
+> [!NOTE]
+> The `NUXT_PUBLIC_` prefix exposes the value to the browser. This is intentional and safe: the site URL is public, and the greeting card needs it on the client.
 
 ---
 
-## 📂 Repository Structure
+## 🚀 Deployment
+
+The website is deployed on **Vercel**, which detects Nuxt automatically.
+
+1. Import the repository into Vercel.
+2. Under **Root Directory**, select the `site` folder.
+3. Under **Environment Variables**, add `NUXT_PUBLIC_SITE_URL` with the final domain (for example, `https://xmas26.arturbomtempo.dev`).
+4. Deploy. Every push to the main branch publishes a new version.
+
+To build and test the production version locally:
+
+```bash
+cd site
+npm run build
+npm run preview
+```
+
+The gesture app runs locally and has no deployment step.
+
+---
+
+## 📂 Project Structure
 
 ```
 .
-├── gesture-tree/            # Python app controlled by hand gestures
-│   ├── xmas/                # Source code
-│   ├── tests/               # Automated tests
-│   ├── main.py              # Entry point
-│   └── README.md            # Full documentation
+├── gesture-tree/                # Python gesture app
+│   ├── main.py                  # Entry point: prepares the environment and opens the window
+│   ├── pyproject.toml           # Package metadata and Ruff and pytest configuration
+│   ├── requirements.txt         # Runtime dependencies
+│   ├── requirements-dev.txt     # Development dependencies (Ruff and pytest)
+│   ├── README.md                # Full app documentation
+│   ├── xmas/                    # Source code
+│   │   ├── app.py               # Window, main loop, keyboard, mouse and options
+│   │   ├── camera.py            # Webcam and hand tracking on a background thread
+│   │   ├── gestures.py          # Gesture recognition
+│   │   ├── director.py          # Drives the show from the gestures
+│   │   ├── timeline.py          # When each part of the story happens
+│   │   ├── geometry.py          # 3D scene as a point cloud
+│   │   ├── renderer.py          # Turns the scene into colored characters
+│   │   ├── effects.py           # Sky, stars, snow, bloom and vignette
+│   │   ├── title.py             # MERRY CHRISTMAS finale
+│   │   └── hud.py               # Title screen, fingertip trail and camera card
+│   └── tests/                   # Automated tests with synthetic hands
 │
-├── site/                    # Nuxt website
-│   ├── app/                 # Pages, components, composables and the canvas engine
-│   ├── public/              # Images, icons and preview image
-│   └── nuxt.config.ts       # Nuxt configuration
+├── site/                        # Nuxt website
+│   ├── nuxt.config.ts           # Nuxt configuration, fonts and global metadata
+│   ├── package.json             # Dependencies and scripts
+│   ├── .env.example             # Environment variables example
+│   ├── public/                  # WebP images, favicon, iOS icon and preview image
+│   └── app/
+│       ├── app.vue              # Application root
+│       ├── pages/               # Home page and SEO metadata
+│       ├── layouts/             # Layout with sky, header, footer and intro
+│       ├── components/
+│       │   ├── intro/           # Animated tree intro
+│       │   ├── layout/          # Header, footer and night sky
+│       │   ├── home/            # Sections: home, together, meaning and share
+│       │   └── common/          # Button, section heading, video and more
+│       ├── composables/         # Intro state, recipient, active section and site URL
+│       ├── engine/              # Canvas 2D animation engine
+│       ├── data/                # Static content, navigation and SEO data
+│       ├── utils/               # Display helpers and recipient name formatting
+│       ├── plugins/             # Reveal on scroll directive
+│       └── assets/css/          # Global styles and theme variables
 │
-├── LICENSE.md               # MIT License
-└── README.md                # This document
+├── LICENSE.md                   # MIT License
+└── README.md                    # This document
 ```
 
 ---
 
-## 👤 Author
+## 🎥 Demo
 
-Written and developed by **[Artur Bomtempo](https://www.arturbomtempo.dev)**.
+### Gesture App
+
+<p align="center">
+  <img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/demos/gesture-tree/demo.gif" alt="A 3D Christmas tree made of characters being planted, built, decorated and lit with hand gestures in front of a webcam" width="100%">
+</p>
+
+<p align="center">
+  <i>From the title screen to the closing message: planting, building, decorating and lighting the tree in real time, using only hand gestures.</i>
+</p>
+
+### Website
+
+<p align="center">
+  <a href="https://xmas26.arturbomtempo.dev/">
+    <img src="https://xmas26.arturbomtempo.dev/og-image.jpg" alt="Preview of the Feliz Natal website with the character tree" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <i>Visit <a href="https://xmas26.arturbomtempo.dev/">xmas26.arturbomtempo.dev</a> to watch the full intro and create a personalized link.</i>
+</p>
+
+---
+
+## 🧪 Testing and Code Quality
+
+### Gesture App
+
+The test suite runs without a camera. It relies on synthetic hands (`tests/handmade.py`): landmark sequences that mimic a real hand, including tremor, sensor noise and dropped frames, scripted into still poses, strokes, circles and twirls. The 120 tests cover every gesture, false triggers (raising the hand, waving, resting) and the direction of the show.
+
+```bash
+cd gesture-tree
+pip install -r requirements-dev.txt
+pytest
+ruff check .
+ruff format --check .
+```
+
+_Tools: pytest and Ruff._
+
+### Website
+
+```bash
+cd site
+npm run typecheck
+npx prettier --check .
+```
+
+_Tools: vue-tsc and Prettier._ The intro performance was validated with automated Chrome and WebKit sessions through Playwright, simulating a slow CPU, a mobile network and a phone screen.
+
+---
+
+## 📖 References
+
+- **Hand tracking:** [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
+- **Motion smoothing:** [1€ Filter (One Euro Filter)](https://gery.casiez.net/1euro/)
+- **Window and drawing:** [pygame-ce documentation](https://pyga.me/docs/)
+- **Vectorized computing:** [NumPy documentation](https://numpy.org/doc/)
+- **Website framework:** [Nuxt documentation](https://nuxt.com/docs)
+- **Composables:** [VueUse documentation](https://vueuse.org/functions)
+- **Canvas 2D:** [Canvas API on MDN](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
+- **Link previews:** [The Open Graph protocol](https://ogp.me/)
+- **Commit convention:** [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+
+---
+
+## 👥 Author
+
+| Name | Photo | GitHub | LinkedIn | Gmail |
+| ---- | ----- | ------ | -------- | ----- |
+| Artur Bomtempo Colen | <div align="center"><img src="https://avatars.githubusercontent.com/u/96635074?v=4" width="70px" height="70px"></div> | <div align="center"><a href="https://github.com/arturbomtempo-dev"><img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/icons/github.png" width="50px" height="50px"></a></div> | <div align="center"><a href="https://www.linkedin.com/in/artur-bomtempo/"><img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/icons/linkedin.png" width="50px" height="50px"></a></div> | <div align="center"><a href="mailto:arturbcolen@gmail.com"><img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/icons/gmail.png" width="50px" height="50px"></a></div> |
+
+---
+
+## 🤝 Contributing
+
+Suggestions and improvements are welcome.
+
+1. Fork the project.
+2. Create a branch for your change (`git checkout -b feature/my-feature`).
+3. Commit your changes (`git commit -m 'feat: add new feature'`) following the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) convention.
+4. Before opening a pull request, run the tests and checks of the project you changed (see [Testing and Code Quality](#-testing-and-code-quality)).
+5. Push the branch (`git push origin feature/my-feature`).
+6. Open a **Pull Request**.
+
+---
 
 ## 📄 License
 
