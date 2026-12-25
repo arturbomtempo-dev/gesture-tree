@@ -1,14 +1,17 @@
 <script setup lang="ts">
-const DESCRIPTION =
-    'O Natal é tempo de amor, família e esperança. Descubra o verdadeiro sentido do Natal, de uma árvore feita de luz até a história de Belém.';
+import { SEO } from '~/data/seo';
 
 const { name, greeting } = useRecipient();
+const siteUrl = useSiteUrl();
 
 const description = computed(() =>
     name.value
         ? `${name.value}, esta mensagem de Natal foi preparada especialmente para você.`
-        : DESCRIPTION
+        : SEO.description
 );
+const canonicalUrl = computed(() => `${siteUrl.value}/`);
+const pageUrl = computed(() => buildRecipientUrl(canonicalUrl.value, name.value));
+const imageUrl = computed(() => `${siteUrl.value}${SEO.image.path}`);
 
 useSeoMeta({
     title: greeting,
@@ -16,7 +19,24 @@ useSeoMeta({
     ogTitle: greeting,
     ogDescription: description,
     ogType: 'website',
+    ogUrl: pageUrl,
+    ogSiteName: SEO.siteName,
+    ogLocale: SEO.locale,
+    ogImage: imageUrl,
+    ogImageSecureUrl: imageUrl,
+    ogImageWidth: SEO.image.width,
+    ogImageHeight: SEO.image.height,
+    ogImageType: SEO.image.type,
+    ogImageAlt: SEO.image.alt,
     twitterCard: 'summary_large_image',
+    twitterTitle: greeting,
+    twitterDescription: description,
+    twitterImage: imageUrl,
+    twitterImageAlt: SEO.image.alt,
+});
+
+useHead({
+    link: [{ rel: 'canonical', href: canonicalUrl }],
 });
 </script>
 

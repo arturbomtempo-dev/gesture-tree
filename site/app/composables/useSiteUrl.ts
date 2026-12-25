@@ -1,10 +1,6 @@
 export function useSiteUrl() {
     const { siteUrl } = useRuntimeConfig().public;
-    const origin = ref('');
+    const requestUrl = useRequestURL();
 
-    onMounted(() => {
-        origin.value = window.location.origin;
-    });
-
-    return computed(() => (siteUrl || origin.value).replace(/\/+$/, ''));
+    return computed(() => (siteUrl || requestUrl.origin).replace(/\/+$/, ''));
 }
