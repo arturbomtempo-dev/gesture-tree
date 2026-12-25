@@ -128,11 +128,11 @@ function copyMessage(): void {
 
 .card-builder__preview {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.85rem 1rem;
-    border-left: 1px solid var(--color-gold);
-    border-radius: 0 var(--radius-small) var(--radius-small) 0;
-    background: rgb(236 200 130 / 0.05);
+    gap: 0.75rem;
+    padding: 0.95rem 1rem 0.85rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-small);
+    background: rgb(255 255 255 / 0.025);
 }
 
 .card-builder__message {
@@ -151,6 +151,8 @@ function copyMessage(): void {
     align-items: center;
     gap: 0.35rem;
     min-width: 0;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--color-line);
     font-family: var(--font-mono);
     font-size: 0.76rem;
     color: var(--color-gold);
