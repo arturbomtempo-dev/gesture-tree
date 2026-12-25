@@ -3,6 +3,11 @@ export default defineNuxtConfig({
     devtools: { enabled: true },
     modules: ['@nuxt/fonts', '@vueuse/nuxt'],
     css: ['~/assets/css/main.css'],
+    runtimeConfig: {
+        public: {
+            siteUrl: '',
+        },
+    },
     components: [{ path: '~/components', pathPrefix: false }],
     app: {
         head: {

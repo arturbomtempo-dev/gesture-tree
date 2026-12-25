@@ -3,76 +3,68 @@ import { ArrowUpRight, Check, Copy, MessageCircle } from 'lucide-vue-next';
 
 const MESSAGE_BODY = 'Preparei uma mensagem de Natal especial para você. Abra o link e veja:';
 
+const siteUrl = useSiteUrl();
 const recipient = ref('');
-const baseUrl = ref('');
 
 const name = computed(() => formatRecipientName(recipient.value));
-const link = computed(() => buildRecipientUrl(baseUrl.value, name.value));
+const link = computed(() => buildRecipientUrl(`${siteUrl.value}/`, name.value));
+const displayLink = computed(() => link.value.replace(/^https?:\/\//, ''));
 const greeting = computed(() => (name.value ? `Feliz Natal, ${name.value}!` : 'Feliz Natal!'));
 const message = computed(() => `${greeting.value} ${MESSAGE_BODY}\n${link.value}`);
 const whatsappUrl = computed(() => `https://wa.me/?text=${encodeURIComponent(message.value)}`);
-const previewLabel = computed(() =>
-    name.value ? `Ver o cartão de ${name.value}` : 'Ver como fica o cartão'
-);
 
 const { copy, copied } = useClipboard({ copiedDuring: 2400, legacy: true });
 
 function copyMessage(): void {
     copy(message.value);
 }
-
-onMounted(() => {
-    baseUrl.value = `${window.location.origin}${window.location.pathname}`;
-});
 </script>
 
 <template>
     <div class="card-builder">
-        <div class="card-builder__field">
-            <label for="card-recipient" class="card-builder__label">Para quem é o cartão?</label>
-            <input
-                id="card-recipient"
-                v-model="recipient"
-                class="card-builder__input"
-                type="text"
-                placeholder="Nome de quem vai receber"
-                :maxlength="RECIPIENT_MAX_LENGTH"
-                autocomplete="off"
-                autocapitalize="words"
-                spellcheck="false"
-                enterkeyhint="done"
-                aria-describedby="card-recipient-hint"
-            />
-            <p id="card-recipient-hint" class="card-builder__hint">
-                Deixe em branco para enviar sem nome.
-            </p>
-        </div>
+        <label for="card-recipient" class="card-builder__label">Para quem é o cartão?</label>
+        <input
+            id="card-recipient"
+            v-model="recipient"
+            class="card-builder__input"
+            type="text"
+            placeholder="Nome de quem vai receber"
+            :maxlength="RECIPIENT_MAX_LENGTH"
+            autocomplete="off"
+            autocapitalize="words"
+            spellcheck="false"
+            enterkeyhint="done"
+        />
 
-        <figure class="card-builder__preview">
-            <figcaption class="card-builder__preview-label">Mensagem pronta para enviar</figcaption>
+        <div class="card-builder__preview">
             <p class="card-builder__message">
                 <span class="card-builder__greeting">{{ greeting }}</span>
                 {{ MESSAGE_BODY }}
-                <span class="card-builder__link">{{ link }}</span>
             </p>
-        </figure>
-
-        <div class="card-builder__actions">
-            <BaseButton @click="copyMessage">
-                <Check v-if="copied" />
-                <Copy v-else />
-                {{ copied ? 'Mensagem copiada' : 'Copiar mensagem' }}
-            </BaseButton>
-            <BaseButton :href="whatsappUrl" variant="ghost" external>
-                <MessageCircle />
-                Enviar no WhatsApp
-            </BaseButton>
+            <a
+                :href="link"
+                class="card-builder__link"
+                target="_blank"
+                rel="noopener"
+                title="Ver como fica o cartão"
+            >
+                <span class="card-builder__url">{{ displayLink }}</span>
+                <ArrowUpRight />
+            </a>
         </div>
 
-        <a :href="link" class="card-builder__open" target="_blank" rel="noopener">
-            {{ previewLabel }}
-            <ArrowUpRight />
-        </a>
+        <div class="card-builder__actions">
+            <BaseButton size="small" @click="copyMessage">
+                <Check v-if="copied" />
+                <Copy v-else />
+                {{ copied ? 'Copiada' : 'Copiar' }}
+                <span class="card-builder__wide">mensagem</span>
+            </BaseButton>
+            <BaseButton :href="whatsappUrl" variant="ghost" size="small" external>
+                <MessageCircle />
+                WhatsApp
+            </BaseButton>
+        </div>
 
         <p class="sr-only" aria-live="polite">
             {{ copied ? 'Mensagem copiada para a área de transferência' : '' }}
@@ -83,29 +75,23 @@ onMounted(() => {
 <style scoped>
 .card-builder {
     display: grid;
-    gap: 1.5rem;
-    width: min(100%, 36rem);
-    padding: clamp(1.25rem, 4vw, 2rem);
-    border: 1px solid rgb(236 200 130 / 0.22);
+    gap: 0.85rem;
+    width: min(100%, 30rem);
+    padding: clamp(1.15rem, 3vw, 1.5rem);
+    border: 1px solid rgb(236 200 130 / 0.2);
     border-radius: var(--radius-large);
-    background: rgb(5 7 16 / 0.72);
+    background: rgb(5 7 16 / 0.7);
     box-shadow:
-        0 2.5rem 5rem -2rem rgb(0 0 0 / 0.85),
+        0 2rem 4rem -2rem rgb(0 0 0 / 0.85),
         inset 0 1px 0 rgb(255 255 255 / 0.05);
     -webkit-backdrop-filter: blur(18px) saturate(140%);
     backdrop-filter: blur(18px) saturate(140%);
     text-align: left;
 }
 
-.card-builder__field {
-    display: grid;
-    gap: 0.6rem;
-}
-
-.card-builder__label,
-.card-builder__preview-label {
+.card-builder__label {
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 700;
     letter-spacing: 0.22em;
     text-transform: uppercase;
@@ -114,14 +100,14 @@ onMounted(() => {
 
 .card-builder__input {
     width: 100%;
-    min-height: 3.25rem;
-    padding: 0 1.1rem;
+    min-height: 2.9rem;
+    padding: 0 1rem;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-small);
     background: rgb(255 255 255 / 0.04);
     color: var(--color-text);
     font-family: var(--font-display);
-    font-size: 1.15rem;
+    font-size: 1.05rem;
     outline: none;
     transition:
         border-color 0.3s ease,
@@ -140,23 +126,18 @@ onMounted(() => {
     box-shadow: 0 0 0 4px var(--color-gold-faint);
 }
 
-.card-builder__hint {
-    font-size: 0.82rem;
-    color: var(--color-muted);
-}
-
 .card-builder__preview {
     display: grid;
-    gap: 0.85rem;
-    padding: 1.1rem 1.25rem;
+    gap: 0.5rem;
+    padding: 0.85rem 1rem;
     border-left: 1px solid var(--color-gold);
     border-radius: 0 var(--radius-small) var(--radius-small) 0;
     background: rgb(236 200 130 / 0.05);
 }
 
 .card-builder__message {
-    font-size: 0.98rem;
-    line-height: 1.7;
+    font-size: 0.9rem;
+    line-height: 1.6;
     color: var(--color-text-soft);
 }
 
@@ -166,45 +147,59 @@ onMounted(() => {
 }
 
 .card-builder__link {
-    display: block;
-    margin-top: 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
     font-family: var(--font-mono);
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     color: var(--color-gold);
-    overflow-wrap: anywhere;
+}
+
+.card-builder__url {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card-builder__link svg {
+    flex-shrink: 0;
+    width: 0.9rem;
+    height: 0.9rem;
+    transition: transform 0.4s var(--ease-out-expo);
+}
+
+.card-builder__link:hover .card-builder__url {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.card-builder__link:hover svg {
+    transform: translate(0.1rem, -0.1rem);
 }
 
 .card-builder__actions {
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin-top: 0.15rem;
 }
 
-.card-builder__open {
-    display: inline-flex;
-    align-items: center;
-    justify-self: center;
-    gap: 0.4rem;
-    min-height: 2.5rem;
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--color-muted);
-    transition: color 0.3s ease;
+.card-builder__actions > * {
+    padding-inline: 0.75rem;
 }
 
-.card-builder__open svg {
-    width: 0.95rem;
-    height: 0.95rem;
+.card-builder__wide {
+    display: none;
 }
 
-.card-builder__open:hover {
-    color: var(--color-gold);
-}
+@media (min-width: 24rem) {
+    .card-builder__wide {
+        display: inline;
+    }
 
-@media (min-width: 36rem) {
     .card-builder__actions {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: 1.4fr 1fr;
     }
 }
 </style>

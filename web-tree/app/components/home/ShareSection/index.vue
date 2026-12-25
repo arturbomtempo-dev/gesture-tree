@@ -43,16 +43,17 @@ watch(visible, (isVisible) => {
         <div class="share__shade" aria-hidden="true" />
 
         <div class="share__content container">
-            <span class="share__star" aria-hidden="true" />
-            <p class="share__eyebrow">Passe a luz adiante</p>
-            <h2 id="share-title" class="share__title">
-                <RevealText :text="greeting" :active="seen" :delay="250" />
-            </h2>
-            <p v-reveal="300" class="share__text">
-                Gostou? Envie este cartão para quem você ama. Escreva o nome de quem vai receber,
-                copie a mensagem e cole onde quiser. O link já vai personalizado com o nome da
-                pessoa.
-            </p>
+            <div class="share__intro">
+                <span class="share__star" aria-hidden="true" />
+                <p class="share__eyebrow">Passe a luz adiante</p>
+                <h2 id="share-title" class="share__title">
+                    <RevealText :text="greeting" :active="seen" :delay="250" />
+                </h2>
+                <p v-reveal="300" class="share__text">
+                    Gostou? Envie este cartão para quem você ama. Basta escrever o nome, copiar a
+                    mensagem e colar onde quiser: o link já vai personalizado para a pessoa.
+                </p>
+            </div>
             <GreetingCardBuilder v-reveal="450" class="share__builder" />
         </div>
     </section>
@@ -62,7 +63,7 @@ watch(visible, (isVisible) => {
 .share {
     display: grid;
     align-items: center;
-    min-height: min(100svh, 56rem);
+    min-height: min(100svh, 50rem);
     overflow: hidden;
     isolation: isolate;
     text-align: center;
@@ -98,13 +99,19 @@ watch(visible, (isVisible) => {
 .share__content {
     display: grid;
     justify-items: center;
-    gap: clamp(1.25rem, 3vh, 1.75rem);
+    gap: clamp(2rem, 5vw, 2.5rem);
+}
+
+.share__intro {
+    display: grid;
+    justify-items: center;
+    gap: clamp(1rem, 2.5vh, 1.5rem);
 }
 
 .share__star {
     width: 0.45rem;
     height: 0.45rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.5rem;
     border-radius: 50%;
     background: var(--color-gold);
     box-shadow:
@@ -137,22 +144,60 @@ watch(visible, (isVisible) => {
 
 .share__title {
     font-family: var(--font-display);
-    font-size: clamp(3.1rem, 12vw, 9rem);
+    font-size: clamp(2.75rem, 11vw, 6.5rem);
+    text-wrap: balance;
     font-weight: 300;
     line-height: 1;
     letter-spacing: -0.025em;
 }
 
 .share__text {
-    max-width: 32rem;
-    font-size: clamp(1.02rem, 1.6vw, 1.15rem);
+    max-width: 30rem;
+    font-size: clamp(1rem, 1.5vw, 1.1rem);
     line-height: 1.75;
     color: var(--color-text-soft);
     text-wrap: balance;
 }
 
 .share__builder {
-    margin-top: 1rem;
+    justify-self: center;
+}
+
+@media (min-width: 60rem) {
+    .share {
+        text-align: left;
+    }
+
+    .share__shade {
+        background:
+            linear-gradient(
+                90deg,
+                rgb(2 3 10 / 0.75) 0%,
+                rgb(2 3 10 / 0.35) 55%,
+                rgb(2 3 10 / 0.55) 100%
+            ),
+            linear-gradient(
+                180deg,
+                var(--color-night) 0%,
+                transparent 25%,
+                transparent 75%,
+                var(--color-night) 100%
+            );
+    }
+
+    .share__content {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+        align-items: center;
+        gap: clamp(3rem, 6vw, 6rem);
+    }
+
+    .share__intro {
+        justify-items: start;
+    }
+
+    .share__builder {
+        justify-self: end;
+    }
 }
 
 @keyframes star-settle {
