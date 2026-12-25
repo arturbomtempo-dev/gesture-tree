@@ -102,23 +102,42 @@ export class Starfield {
     }
 }
 
+const FLAKE_LEVELS = 8;
+
 export class Snowfall {
     private readonly x: Float32Array;
     private readonly y: Float32Array;
     private readonly depth: Float32Array;
     private readonly phase: Float32Array;
+    private sprites: HTMLCanvasElement[] = [];
 
     constructor(
-        private readonly width: number,
-        private readonly height: number,
+        private width: number,
+        private height: number,
         private readonly random: Random,
-        private readonly pixelRatio: number,
+        private pixelRatio: number,
         count = 170
     ) {
         this.x = Float32Array.from({ length: count }, () => random.next() * width);
         this.y = Float32Array.from({ length: count }, () => random.next() * height);
         this.depth = Float32Array.from({ length: count }, () => random.next() ** 1.5);
         this.phase = Float32Array.from({ length: count }, () => random.next() * TAU);
+        this.sprites = this.createSprites();
+    }
+
+    resize(width: number, height: number, pixelRatio: number): void {
+        const scaleX = width / this.width;
+        const scaleY = height / this.height;
+
+        for (let index = 0; index < this.x.length; index++) {
+            this.x[index] *= scaleX;
+            this.y[index] *= scaleY;
+        }
+
+        this.width = width;
+        this.height = height;
+        this.pixelRatio = pixelRatio;
+        this.sprites = this.createSprites();
     }
 
     update(step: number, clock: number): void {
@@ -141,26 +160,38 @@ export class Snowfall {
     }
 
     draw(context: CanvasRenderingContext2D, fade: number): void {
-        const unit = this.pixelRatio;
+        if (fade <= 0.02) {
+            return;
+        }
+
+        context.globalAlpha = Math.min(1, fade);
 
         for (let index = 0; index < this.x.length; index++) {
-            const depth = this.depth[index];
-            const value = Math.round((90 + 150 * depth) * fade);
+            const level = Math.min(FLAKE_LEVELS - 1, Math.floor(this.depth[index] * FLAKE_LEVELS));
+            const sprite = this.sprites[level];
+            const half = sprite.width / 2;
 
-            if (value < 6) {
-                continue;
-            }
+            context.drawImage(sprite, this.x[index] - half, this.y[index] - half);
+        }
+
+        context.globalAlpha = 1;
+    }
+
+    private createSprites(): HTMLCanvasElement[] {
+        return Array.from({ length: FLAKE_LEVELS }, (_, level) => {
+            const depth = (level + 0.5) / FLAKE_LEVELS;
+            const radius = Math.max(1, (0.6 + 2 * depth) * this.pixelRatio);
+            const size = Math.ceil(radius * 2 + 2);
+            const value = Math.round(90 + 150 * depth);
+            const sprite = createCanvas(size, size);
+            const context = getContext2d(sprite);
 
             context.fillStyle = `rgb(${Math.round(value * 0.9)} ${Math.round(value * 0.95)} ${value})`;
             context.beginPath();
-            context.arc(
-                this.x[index],
-                this.y[index],
-                Math.max(1, (0.6 + 2 * depth) * unit),
-                0,
-                TAU
-            );
+            context.arc(size / 2, size / 2, radius, 0, TAU);
             context.fill();
-        }
+
+            return sprite;
+        });
     }
 }

@@ -59,6 +59,13 @@ export function fitView(cssWidth: number, cssHeight: number, pixelRatio: number)
     };
 }
 
+export function treeCellArea(view: View): number {
+    const columns = (view.scale * TREE_WIDTH) / view.cellWidth;
+    const rows = (view.scale * TREE_HEIGHT) / view.cellHeight;
+
+    return columns * rows;
+}
+
 export const createCamera = (yaw: number, pitch: number): Camera => ({
     cosYaw: Math.cos(yaw),
     sinYaw: Math.sin(yaw),

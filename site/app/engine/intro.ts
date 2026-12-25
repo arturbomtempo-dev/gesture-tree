@@ -1,12 +1,13 @@
 import { Snowfall, Starfield, createSkyCanvas } from './atmosphere';
 import { getContext2d } from './canvas';
 import { clamp01, easeInOutSine, lerp } from './math';
+import { AdaptiveQuality, isConstrainedDevice } from './quality';
 import { createRandom } from './random';
 import { TreeRenderer } from './renderer';
 import { Tree, buildScene } from './scene';
 import { Shockwave } from './shockwave';
 import { Timeline } from './timeline';
-import { createCamera, fitView, project, type View } from './view';
+import { createCamera, fitView, project, treeCellArea, type View } from './view';
 
 export interface RevealFrame {
     x: number;
@@ -28,8 +29,14 @@ interface Atmosphere {
     snowfall: Snowfall;
 }
 
+interface Viewport {
+    width: number;
+    height: number;
+    pixelRatio: number;
+}
+
 const MAX_STEP = 1 / 20;
-const BLOOM_DOWNSCALE = 4;
+const BLOOM_DOWNSCALE = 6;
 const CHARGE_TIME = 0.9;
 const STAR_FADE_IN = 1.5;
 const IDLE_SPIN = 0.32;
@@ -37,12 +44,16 @@ const BUILD_SPIN = 0.55;
 const START_YAW = 0.6;
 const START_PITCH = 0.42;
 const END_PITCH = 0.24;
+const STAR_SEED = 25;
+const SNOW_SEED = 31;
+const REFERENCE_TREE_CELLS = 6400;
 
 export class ChristmasTreeIntro {
     private readonly context: CanvasRenderingContext2D;
     private readonly bloomContext: CanvasRenderingContext2D;
-    private readonly renderer: TreeRenderer;
-    private readonly random = createRandom(25);
+    private readonly quality = new AdaptiveQuality(isConstrainedDevice());
+    private renderer: TreeRenderer | null = null;
+    private viewport: Viewport | null = null;
     private view: View | null = null;
     private atmosphere: Atmosphere | null = null;
     private shockwave: Shockwave | null = null;
@@ -61,7 +72,7 @@ export class ChristmasTreeIntro {
     ) {
         this.context = getContext2d(canvas, { alpha: false });
         this.bloomContext = getContext2d(bloom, { alpha: false });
-        this.renderer = new TreeRenderer(buildScene(), options.fontFamily);
+        this.bloomContext.imageSmoothingQuality = 'medium';
     }
 
     resize(width: number, height: number, pixelRatio: number): void {
@@ -69,25 +80,8 @@ export class ChristmasTreeIntro {
             return;
         }
 
-        const view = fitView(width, height, pixelRatio);
-
-        this.view = view;
-        this.canvas.width = view.width;
-        this.canvas.height = view.height;
-        this.bloom.width = Math.ceil(view.width / BLOOM_DOWNSCALE);
-        this.bloom.height = Math.ceil(view.height / BLOOM_DOWNSCALE);
-        this.atmosphere = {
-            sky: createSkyCanvas(view.width, view.height),
-            starfield: new Starfield(view.width, view.height, this.random, pixelRatio),
-            snowfall: new Snowfall(view.width, view.height, this.random, pixelRatio),
-        };
-        this.renderer.resize(view);
-
-        if (this.shockwave) {
-            this.shockwave = this.createShockwave(view, this.shockwave.elapsed);
-        }
-
-        this.draw();
+        this.viewport = { width, height, pixelRatio };
+        this.applyViewport(this.viewport);
     }
 
     start(): void {
@@ -107,12 +101,56 @@ export class ChristmasTreeIntro {
         this.frameRequest = 0;
     }
 
+    private applyViewport({ width, height, pixelRatio }: Viewport): void {
+        const view = fitView(width, height, Math.min(pixelRatio, this.quality.resolution));
+
+        this.view = view;
+        this.canvas.width = view.width;
+        this.canvas.height = view.height;
+        this.bloom.width = Math.ceil(view.width / BLOOM_DOWNSCALE);
+        this.bloom.height = Math.ceil(view.height / BLOOM_DOWNSCALE);
+        this.bloom.style.display = this.quality.bloomEnabled ? '' : 'none';
+        this.atmosphere = this.createAtmosphere(view);
+        this.renderer ??= new TreeRenderer(
+            buildScene(treeCellArea(view) / REFERENCE_TREE_CELLS),
+            this.options.fontFamily
+        );
+        this.renderer.resize(view);
+
+        if (this.shockwave) {
+            this.shockwave = this.createShockwave(view, this.shockwave.elapsed);
+        }
+
+        this.draw();
+    }
+
+    private createAtmosphere(view: View): Atmosphere {
+        const { width, height, pixelRatio } = view;
+        const snowfall = this.atmosphere?.snowfall;
+
+        if (snowfall) {
+            snowfall.resize(width, height, pixelRatio);
+        }
+
+        return {
+            sky: createSkyCanvas(width, height),
+            starfield: new Starfield(width, height, createRandom(STAR_SEED), pixelRatio),
+            snowfall: snowfall ?? new Snowfall(width, height, createRandom(SNOW_SEED), pixelRatio),
+        };
+    }
+
     private readonly tick = (time: number): void => {
         this.frameRequest = requestAnimationFrame(this.tick);
 
-        const step = this.lastTime === null ? 0 : Math.min(MAX_STEP, (time - this.lastTime) / 1000);
+        const elapsed = this.lastTime === null ? 0 : time - this.lastTime;
+        const step = Math.min(MAX_STEP, elapsed / 1000);
 
         this.lastTime = time;
+
+        if (elapsed > 0 && this.quality.record(elapsed) && this.viewport) {
+            this.applyViewport(this.viewport);
+        }
+
         this.advance(step);
         this.draw();
 
@@ -141,16 +179,16 @@ export class ChristmasTreeIntro {
     }
 
     private draw(): void {
-        const { context, view, atmosphere } = this;
+        const { context, view, atmosphere, renderer } = this;
 
-        if (!view || !atmosphere) {
+        if (!view || !atmosphere || !renderer) {
             return;
         }
 
         context.globalCompositeOperation = 'source-over';
         context.drawImage(atmosphere.sky, 0, 0);
         atmosphere.starfield.draw(context, this.clock, clamp01(this.clock / STAR_FADE_IN));
-        this.renderer.render(context, {
+        renderer.render(context, {
             story: this.story,
             clock: this.clock,
             yaw: this.yaw,
@@ -160,7 +198,10 @@ export class ChristmasTreeIntro {
             shockwave: this.shockwave,
         });
         atmosphere.snowfall.draw(context, 1);
-        this.bloomContext.drawImage(this.canvas, 0, 0, this.bloom.width, this.bloom.height);
+
+        if (this.quality.bloomEnabled) {
+            this.bloomContext.drawImage(this.canvas, 0, 0, this.bloom.width, this.bloom.height);
+        }
     }
 
     private get buildActivity(): number {

@@ -30,6 +30,7 @@ const { greeting } = useRecipient();
                 height="1600"
                 alt=""
                 fetchpriority="high"
+                decoding="async"
             />
         </picture>
         <div class="hero__shade" aria-hidden="true" />

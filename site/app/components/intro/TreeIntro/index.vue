@@ -147,7 +147,6 @@ onBeforeUnmount(() => {
 }
 
 .tree-intro__bloom {
-    filter: blur(14px);
     mix-blend-mode: screen;
     opacity: 0.55;
     pointer-events: none;

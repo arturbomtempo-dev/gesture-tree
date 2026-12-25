@@ -106,8 +106,13 @@ const scaled = (vector: Vec3, factor: number): Vec3 => [
 
 const distance = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
+const MIN_DENSITY = 0.35;
+const ORNAMENT_POINTS = 260;
+const MIN_ORNAMENT_POINTS = 60;
+
 class SceneBuilder {
     private readonly random: Random;
+    private readonly density: number;
     private readonly position: number[] = [];
     private readonly normal: number[] = [];
     private readonly color: number[] = [];
@@ -122,12 +127,18 @@ class SceneBuilder {
     private readonly groupColor: number[] = [0, 0, 0];
     private readonly groupParam: number[] = [0];
 
-    constructor(seed: number) {
+    constructor(seed: number, density: number) {
         this.random = createRandom(seed);
+        this.density = Math.min(1, Math.max(MIN_DENSITY, density));
     }
 
-    snowbed(count = 9000): this {
+    private scaled(count: number): number {
+        return Math.round(count * this.density);
+    }
+
+    snowbed(total = 9000): this {
         const { random } = this;
+        const count = this.scaled(total);
         const limit = Tree.groundRadius;
 
         for (let index = 0; index < count; index++) {
@@ -155,8 +166,9 @@ class SceneBuilder {
         return this;
     }
 
-    trunk(count = 2400): this {
+    trunk(total = 2400): this {
         const { random } = this;
+        const count = this.scaled(total);
         const height = FOLIAGE_BASE + 0.06;
 
         for (let index = 0; index < count; index++) {
@@ -177,8 +189,9 @@ class SceneBuilder {
         return this;
     }
 
-    needles(count = 30000): this {
+    needles(total = 30000): this {
         const { random } = this;
+        const count = this.scaled(total);
         const heights: number[] = [];
 
         while (heights.length < count) {
@@ -230,8 +243,9 @@ class SceneBuilder {
         return this;
     }
 
-    tinsel(count = 2600, turns = 3.2): this {
+    tinsel(total = 2600, turns = 3.2): this {
         const { random } = this;
+        const count = this.scaled(total);
         const steps = Array.from({ length: count }, () => random.next()).sort((a, b) => a - b);
 
         for (const step of steps) {
@@ -321,7 +335,12 @@ class SceneBuilder {
             const birth = Timeline.ornaments.at((0.86 * index) / last);
             const group = this.addGroup(center, birth, Material.Ornament, color);
 
-            for (const direction of fibonacciSphere(Math.floor(260 * (size / 0.035) ** 2))) {
+            const points = Math.max(
+                MIN_ORNAMENT_POINTS,
+                Math.floor(this.scaled(ORNAMENT_POINTS) * (size / 0.035) ** 2)
+            );
+
+            for (const direction of fibonacciSphere(points)) {
                 this.addPoint(
                     scaled(direction, size),
                     direction,
@@ -351,9 +370,7 @@ class SceneBuilder {
 
     build(): Scene {
         const count = this.birth.length;
-        const order = Array.from({ length: count }, (_, index) => index).sort(
-            (a, b) => this.birth[a] - this.birth[b] || a - b
-        );
+        const order = sortByBirth(this.birth);
         const position = new Float32Array(count * 3);
         const normal = new Float32Array(count * 3);
         const color = new Float32Array(count * 3);
@@ -363,7 +380,9 @@ class SceneBuilder {
         const seed = new Float32Array(count);
         const binary = new Uint8Array(count);
 
-        order.forEach((source, target) => {
+        for (let target = 0; target < count; target++) {
+            const source = order[target];
+
             for (let axis = 0; axis < 3; axis++) {
                 position[target * 3 + axis] = this.position[source * 3 + axis];
                 normal[target * 3 + axis] = this.normal[source * 3 + axis];
@@ -375,7 +394,7 @@ class SceneBuilder {
             birth[target] = this.birth[source];
             seed[target] = this.seed[source];
             binary[target] = this.binary[source];
-        });
+        }
 
         return {
             count,
@@ -405,10 +424,10 @@ class SceneBuilder {
         color: Vec3,
         param = 0
     ): number {
-        this.groupCenter.push(...center);
+        this.groupCenter.push(center[0], center[1], center[2]);
         this.groupBirth.push(birth);
         this.groupMaterial.push(material);
-        this.groupColor.push(...color);
+        this.groupColor.push(color[0], color[1], color[2]);
         this.groupParam.push(param);
 
         return this.groupBirth.length - 1;
@@ -425,9 +444,9 @@ class SceneBuilder {
     ): void {
         const length = Math.max(1e-9, Math.hypot(normal[0], normal[1], normal[2]));
 
-        this.position.push(...position);
+        this.position.push(position[0], position[1], position[2]);
         this.normal.push(normal[0] / length, normal[1] / length, normal[2] / length);
-        this.color.push(...color);
+        this.color.push(color[0], color[1], color[2]);
         this.material.push(material);
         this.group.push(group);
         this.birth.push(birth);
@@ -436,6 +455,34 @@ class SceneBuilder {
     }
 }
 
-export function buildScene(seed = 2026): Scene {
-    return new SceneBuilder(seed).snowbed().trunk().needles().tinsel().lights().ornaments().build();
+const BIRTH_PRECISION = 100000;
+const INDEX_RANGE = 2 ** 20;
+
+function sortByBirth(births: readonly number[]): Uint32Array {
+    const keys = new Float64Array(births.length);
+
+    for (let index = 0; index < births.length; index++) {
+        keys[index] = Math.round(births[index] * BIRTH_PRECISION) * INDEX_RANGE + index;
+    }
+
+    keys.sort();
+
+    const order = new Uint32Array(births.length);
+
+    for (let index = 0; index < keys.length; index++) {
+        order[index] = keys[index] % INDEX_RANGE;
+    }
+
+    return order;
+}
+
+export function buildScene(density = 1, seed = 2026): Scene {
+    return new SceneBuilder(seed, density)
+        .snowbed()
+        .trunk()
+        .needles()
+        .tinsel()
+        .lights()
+        .ornaments()
+        .build();
 }
