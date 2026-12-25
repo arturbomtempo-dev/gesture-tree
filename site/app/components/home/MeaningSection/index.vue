@@ -48,7 +48,11 @@ import { AUTHOR, FILM } from '~/data/site';
 
                 <aside :id="FILM_ANCHOR" class="meaning__film" aria-labelledby="film-title">
                     <div v-reveal="150" class="meaning__film-card">
-                        <VideoEmbed :title="FILM.title" :video-id="FILM.youtubeId" />
+                        <VideoEmbed
+                            class="meaning__video"
+                            :title="FILM.title"
+                            :video-id="FILM.youtubeId"
+                        />
                         <div class="meaning__film-copy">
                             <p class="meaning__film-label">Assista ao vídeo</p>
                             <h3 id="film-title" class="meaning__film-title">{{ FILM.title }}</h3>
@@ -166,6 +170,12 @@ import { AUTHOR, FILM } from '~/data/site';
     max-width: 30rem;
     line-height: 1.75;
     color: var(--color-muted);
+}
+
+@media (max-width: 59.99rem) {
+    .meaning__film-card {
+        max-width: 38rem;
+    }
 }
 
 @media (min-width: 60rem) {

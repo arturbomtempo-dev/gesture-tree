@@ -80,6 +80,7 @@ const embedUrl = computed(() =>
 <style scoped>
 .video-embed {
     position: relative;
+    width: 100%;
     aspect-ratio: 16 / 9;
     overflow: hidden;
     border: 1px solid var(--color-line);
