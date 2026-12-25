@@ -48,11 +48,7 @@ import { AUTHOR, FILM } from '~/data/site';
 
                 <aside :id="FILM_ANCHOR" class="meaning__film" aria-labelledby="film-title">
                     <div v-reveal="150" class="meaning__film-card">
-                        <VideoEmbed
-                            class="meaning__video"
-                            :title="FILM.title"
-                            :video-id="FILM.youtubeId"
-                        />
+                        <VideoEmbed :title="FILM.title" :video-id="FILM.youtubeId" />
                         <div class="meaning__film-copy">
                             <p class="meaning__film-label">Assista ao vídeo</p>
                             <h3 id="film-title" class="meaning__film-title">{{ FILM.title }}</h3>
