@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using the metadata from this file.
+type: software
+title: "Gesture Tree: An Interactive Christmas Tree Made of Characters"
+abstract: >-
+  Gesture Tree brings two projects together in a single repository. The first is a Python desktop
+  app in which a 3D Christmas tree made of characters is built in the air with hand gestures in
+  front of the webcam: opening the hand plants the tree, twirling the index finger grows and
+  decorates it, pinching lights the star and pointing down drops the gifts. Hands are tracked in
+  real time with MediaPipe, gestures are recognized from the landmarks, and the scene is rendered
+  as a vectorized 3D point cloud with NumPy and pygame-ce. The second is a Nuxt website with a
+  Canvas 2D intro in which the same character tree grows and bursts into light to reveal a page
+  about the birth of Jesus, with an original video and a personalized greeting card to share.
+authors:
+  - given-names: Artur
+    family-names: Bomtempo Colen
+keywords:
+  - christmas
+  - ascii art
+  - hand tracking
+  - gesture recognition
+  - computer vision
+  - real time rendering
+  - MediaPipe
+  - pygame
+  - Nuxt
+  - Canvas 2D
+repository-code: https://github.com/arturbomtempo-dev/gesture-tree
+url: https://xmas26.arturbomtempo.dev/
+license: MIT
+version: 2026.12.25
+date-released: 2026-12-25

@@ -399,6 +399,8 @@ The gesture app runs locally and has no deployment step.
 │       ├── plugins/             # Reveal on scroll directive
 │       └── assets/css/          # Global styles and theme variables
 │
+├── CITATION.cff                 # Citation metadata
+├── CONTRIBUTING.md              # Contribution guide (branching, commits, pull requests)
 ├── LICENSE.md                   # MIT License
 └── README.md                    # This document
 ```
@@ -499,7 +501,7 @@ All gesture processing happens locally. Camera frames are analyzed in memory to 
 - **Composables:** [VueUse documentation](https://vueuse.org/functions)
 - **Canvas 2D:** [Canvas API on MDN](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
 - **Link previews:** [The Open Graph protocol](https://ogp.me/)
-- **Commit convention:** [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+- **Style guide:** [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and the [contribution guide](./CONTRIBUTING.md)
 
 ---
 
@@ -516,11 +518,13 @@ All gesture processing happens locally. Camera frames are analyzed in memory to 
 Suggestions and improvements are welcome.
 
 1. Fork the project.
-2. Create a branch for your change (`git checkout -b feature/my-feature`).
+2. Create a branch for your change (`git checkout -b feat/my-feature`).
 3. Commit your changes (`git commit -m 'feat: add new feature'`) following the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) convention.
 4. Before opening a pull request, run the tests and checks of the project you changed (see [Testing and Code Quality](#-testing-and-code-quality)).
-5. Push the branch (`git push origin feature/my-feature`).
+5. Push the branch (`git push origin feat/my-feature`).
 6. Open a **Pull Request**.
+
+Branch naming, commit rules and the review process are described in [`CONTRIBUTING.md`](./CONTRIBUTING.md). To cite this project, use the metadata in [`CITATION.cff`](./CITATION.cff).
 
 ---
 
