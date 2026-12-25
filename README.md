@@ -1,19 +1,6 @@
 # Gesture Tree
 
-<table>
-  <tr>
-    <td width="800px">
-      <div align="justify">
-        <b>Gesture Tree</b> started as an interactive Christmas card and now brings two projects together in a single repository. The first is a <b>Python desktop app</b> in which the viewer builds their own tree with hand gestures in front of the camera: <i>opening the hand</i> plants the tree, <i>twirling the index finger</i> grows and decorates it, <i>pinching</i> lights the star and <i>pointing down</i> drops the gifts. The second is a <b>Nuxt website</b>, live at <a href="https://xmas26.arturbomtempo.dev/">xmas26.arturbomtempo.dev</a>, which opens with the same character tree growing on screen and bursting into light to reveal a page about the birth of Jesus, featuring an original video and a personalized greeting card to send to the people you love. Both share the same visual language: a 3D point cloud projected onto a grid of shaded, colored characters, with glow, falling snow and twinkling stars.
-      </div>
-    </td>
-    <td>
-      <div>
-        <img src="https://xmas26.arturbomtempo.dev/apple-touch-icon.png" alt="Gesture Tree logo" width="120px"/>
-      </div>
-    </td>
-  </tr>
-</table>
+**Gesture Tree** started as an interactive Christmas card and now brings two projects together in a single repository. The first is a **Python desktop app** in which the viewer builds their own tree with hand gestures in front of the camera: _opening the hand_ plants the tree, _twirling the index finger_ grows and decorates it, _pinching_ lights the star and _pointing down_ drops the gifts. The second is a **Nuxt website**, live at [xmas26.arturbomtempo.dev](https://xmas26.arturbomtempo.dev/), which opens with the same character tree growing on screen and bursting into light to reveal a page about the birth of Jesus, featuring an original video and a personalized greeting card to send to the people you love. Both share the same visual language: a 3D point cloud projected onto a grid of shaded, colored characters, with glow, falling snow and twinkling stars.
 
 ---
 
@@ -105,14 +92,14 @@ This is a personal project: a Christmas gift in the form of code, made to be sha
 - **Animated finale:** the words **MERRY CHRISTMAS** decode out of bits, followed by a customizable message and signature.
 - **Automatic mode:** the full show plays by itself with no camera, which is ideal for presentations and recordings.
 
-| Gesture | How to do it | What it does |
-| :--- | :--- | :--- |
-| **Open hand** | Show an open hand and hold it still for a moment | A spark of light falls and plants the base of the tree |
-| **Index twirl** | Point your index finger and draw circles in the air | Builds and decorates the tree; once built, spins it |
-| **Pinch** | Bring the tips of the thumb and index finger together, like an "OK" sign | Lights the star |
-| **Point down** | Point your index finger down, or make a short downward move with it | Drops the gifts |
-| **Closed hand** | Make a fist and move it up or down | Shows the tree from below or from above |
-| **Two open hands** | Spread both hands apart or bring them together | Zooms in or out |
+| Gesture            | How to do it                                                             | What it does                                           |
+| :----------------- | :----------------------------------------------------------------------- | :----------------------------------------------------- |
+| **Open hand**      | Show an open hand and hold it still for a moment                         | A spark of light falls and plants the base of the tree |
+| **Index twirl**    | Point your index finger and draw circles in the air                      | Builds and decorates the tree; once built, spins it    |
+| **Pinch**          | Bring the tips of the thumb and index finger together, like an "OK" sign | Lights the star                                        |
+| **Point down**     | Point your index finger down, or make a short downward move with it      | Drops the gifts                                        |
+| **Closed hand**    | Make a fist and move it up or down                                       | Shows the tree from below or from above                |
+| **Two open hands** | Spread both hands apart or bring them together                           | Zooms in or out                                        |
 
 ### Website
 
@@ -240,17 +227,17 @@ python3 main.py --list-cameras
 python3 main.py --camera 1
 ```
 
-| Key or action | Function |
-| :--- | :--- |
-| `Enter` | Plays the full show in automatic mode |
-| `Space` | Pauses or resumes |
-| `R` | Restarts the scene |
-| `C` | Switches to the next camera |
-| `F` | Toggles fullscreen |
-| `S` | Saves the current frame as a PNG on the Desktop |
-| `Esc` or `Q` | Quits |
-| Mouse drag | Rotates and tilts the tree |
-| Mouse wheel | Zooms |
+| Key or action | Function                                        |
+| :------------ | :---------------------------------------------- |
+| `Enter`       | Plays the full show in automatic mode           |
+| `Space`       | Pauses or resumes                               |
+| `R`           | Restarts the scene                              |
+| `C`           | Switches to the next camera                     |
+| `F`           | Toggles fullscreen                              |
+| `S`           | Saves the current frame as a PNG on the Desktop |
+| `Esc` or `Q`  | Quits                                           |
+| Mouse drag    | Rotates and tilts the tree                      |
+| Mouse wheel   | Zooms                                           |
 
 ### Running the Website
 
@@ -262,14 +249,14 @@ npm run dev
 
 The website is available at **http://localhost:3000**. To try the personalization, open **http://localhost:3000/?para=Maria**.
 
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Starts the development server with hot reload |
-| `npm run build` | Builds the production version into `.output/` |
-| `npm run preview` | Serves the production build locally |
-| `npm run generate` | Generates the website as static files |
-| `npm run typecheck` | Checks the TypeScript types |
-| `npm run format` | Formats the code with Prettier |
+| Command             | Description                                   |
+| :------------------ | :-------------------------------------------- |
+| `npm run dev`       | Starts the development server with hot reload |
+| `npm run build`     | Builds the production version into `.output/` |
+| `npm run preview`   | Serves the production build locally           |
+| `npm run generate`  | Generates the website as static files         |
+| `npm run typecheck` | Checks the TypeScript types                   |
+| `npm run format`    | Formats the code with Prettier                |
 
 > [!TIP]
 > To watch the intro again during development, just reload the page. If reduced motion is enabled in your system settings, the intro is skipped on purpose.
@@ -283,8 +270,8 @@ cd site
 cp .env.example .env
 ```
 
-| Variable | Description | Example |
-| :--- | :--- | :--- |
+| Variable               | Description                                                                                                                                                       | Example                            |
+| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------- |
 | `NUXT_PUBLIC_SITE_URL` | Public address of the website, used for the canonical link, shared links and the preview image. When it is not set, the website falls back to the request origin. | `https://xmas26.arturbomtempo.dev` |
 
 > [!NOTE]
@@ -433,8 +420,8 @@ _Tools: vue-tsc and Prettier._ The intro performance was validated with automate
 
 ## 👥 Author
 
-| Name | Photo | GitHub | LinkedIn | Gmail |
-| ---- | ----- | ------ | -------- | ----- |
+| Name                 | Photo                                                                                                                 | GitHub                                                                                                                                                                                            | LinkedIn                                                                                                                                                                                                   | Gmail                                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Artur Bomtempo Colen | <div align="center"><img src="https://avatars.githubusercontent.com/u/96635074?v=4" width="70px" height="70px"></div> | <div align="center"><a href="https://github.com/arturbomtempo-dev"><img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/icons/github.png" width="50px" height="50px"></a></div> | <div align="center"><a href="https://www.linkedin.com/in/artur-bomtempo/"><img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/icons/linkedin.png" width="50px" height="50px"></a></div> | <div align="center"><a href="mailto:arturbcolen@gmail.com"><img src="https://arturbomtempo-dev.github.io/arturbomtempo-cdn/assets/icons/gmail.png" width="50px" height="50px"></a></div> |
 
 ---
