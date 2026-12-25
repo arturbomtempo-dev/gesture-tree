@@ -6,7 +6,6 @@ build-backend = "setuptools.build_meta"
 name = "xmas"
 version = "2026.12.25"
 description = "A 3D Christmas tree made of characters that you build in the air with your hand, through the webcam."
-readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "pygame-ce>=2.5",

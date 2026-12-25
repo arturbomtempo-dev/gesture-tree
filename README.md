@@ -52,6 +52,8 @@
 - [Project Structure](#-project-structure)
 - [Demo](#-demo)
 - [Testing and Code Quality](#-testing-and-code-quality)
+- [Privacy](#-privacy)
+- [Troubleshooting](#-troubleshooting)
 - [References](#-references)
 - [Author](#-author)
 - [Contributing](#-contributing)
@@ -64,7 +66,6 @@
 - **Live website:** [xmas26.arturbomtempo.dev](https://xmas26.arturbomtempo.dev/)
 - **Personalized link example:** [xmas26.arturbomtempo.dev/?para=Maria](https://xmas26.arturbomtempo.dev/?para=Maria)
 - **Website video:** [O nascimento de Jesus: a promessa que atravessou gerações](https://youtu.be/dKx2m4u5HhQ) (in Portuguese)
-- **Full gesture app documentation:** [gesture-tree/README.md](./gesture-tree/README.md)
 
 ---
 
@@ -91,6 +92,9 @@ This is a personal project: a Christmas gift in the form of code, made to be sha
 - **Free camera and spin with momentum:** the view from above or below stays where it was left, and the tree spins like a flywheel, keeping some of its momentum.
 - **Animated finale:** the words **MERRY CHRISTMAS** decode out of bits, followed by a customizable message and signature.
 - **Automatic mode:** the full show plays by itself with no camera, which is ideal for presentations and recordings.
+- **Minimal interface:** a quiet title screen, a soft glow that follows the fingertip and a small live camera card that shows the detected hands and the recognized gesture.
+- **Smart camera selection:** on macOS the built-in camera is chosen by default, even when an iPhone is connected through Continuity Camera.
+- **Screenshots:** the current frame can be saved as a PNG with a single key.
 
 | Gesture            | How to do it                                                             | What it does                                           |
 | :----------------- | :----------------------------------------------------------------------- | :----------------------------------------------------- |
@@ -100,6 +104,8 @@ This is a personal project: a Christmas gift in the form of code, made to be sha
 | **Point down**     | Point your index finger down, or make a short downward move with it      | Drops the gifts                                        |
 | **Closed hand**    | Make a fist and move it up or down                                       | Shows the tree from below or from above                |
 | **Two open hands** | Spread both hands apart or bring them together                           | Zooms in or out                                        |
+
+Gestures work best with good lighting, the whole hand inside the frame and the palm facing the camera. The camera card in the top right corner shows which gesture is being recognized, so it is easy to tell what the app is seeing.
 
 ### Website
 
@@ -160,8 +166,30 @@ Webcam ─▶ camera.py ─▶ gestures.py ─▶ director.py ─▶ renderer.py
 - **`director.py`:** drives the show from the gestures: how much of the tree has been built, the star, the camera, the zoom and the spin with momentum.
 - **`geometry.py` and `renderer.py`:** generate the scene as a point cloud and convert it into characters, fully vectorized with NumPy.
 - **`effects.py`, `title.py` and `hud.py`:** sky, snow, bloom, the animated finale and the minimal interface.
+- **`timeline.py`:** defines when each part of the story happens: planting, trunk, branches, decorations, star, gifts and finale.
+- **`app.py`:** window, main loop, keyboard, mouse and command line options.
 
-A central design decision is separating the **target** from the **playhead**: gestures move the target, and the playhead chases it at a limited speed. The tree therefore grows at the pace of the hand while the animation always stays smooth. Every module and the gesture recognition rules are covered in detail in the [app documentation](./gesture-tree/README.md).
+#### Design Decisions
+
+- **Playhead and target:** gestures move a target along the story, and the playhead chases that target at a limited speed. The tree therefore grows at the pace of the hand while the animation always stays smooth.
+- **Two clocks:** story time controls what has been built, while wall time keeps the twinkles, the flicker and the snow moving even when the story waits for the user.
+- **Direction from the screen:** the twirl direction is measured in 2D, from the orientation of the motion in the image. MediaPipe depth estimates were evaluated and rejected because they flipped the direction on real footage.
+- **Gestures that never collide:** each gesture relies on signals the others lack. The pinch requires a bent index finger with the other fingers straight, which separates it from a fist and from pointing.
+- **Single moment gestures:** planting and the pinch fire once and only fire again after the hand changes shape, so holding a pose never repeats an action.
+- **Fully vectorized rendering:** the whole scene is computed with NumPy on every frame, with no per point Python loops. A full frame takes about 4 ms on a modern laptop, and the window targets 60 frames per second.
+
+#### How Gesture Recognition Works
+
+- **Landmarks:** MediaPipe returns 21 points per hand, normalized to the camera frame and mirrored like a selfie. Distances are measured in units of frame height and most thresholds are relative to the size of the hand, so recognition works near or far from the camera.
+- **Smoothing:** the fingertip position goes through a [1€ filter](https://gery.casiez.net/1euro/), which removes jitter when the hand is slow while keeping latency low when it moves fast.
+- **Twirl:** the recent fingertip path is whitened with PCA to undo the flattening caused by the finger moving towards the lens, then the turning of its heading gives the angular speed. Straight moves, waves and a resting hand do not count. A reversal mid twirl must last a moment before the tree follows, so a single misread frame never yanks the tree the other way.
+- **Open hand:** fires when the hand turns open and holds still for a moment, and fires again only after the hand closes in between.
+- **Pinch:** fires as soon as the thumb and index fingertips meet in an "OK" sign, confirmed over two consecutive frames so a blurred frame never triggers it.
+- **Point down:** a downward movement is judged as a whole, from the moment the finger leaves rest until it stops, and only a short, straight movement drops the gifts.
+- **Closed hand:** moving a fist up or down tilts the view at the pace of the hand. Opening or pointing the hand releases the view immediately, so the hand can come back without undoing it.
+- **Zoom:** the change in distance between two open hands scales the scene.
+
+These rules were tuned and validated against real webcam footage as well as synthetic hands, with checks for false triggers such as raising the hand, waving and resting.
 
 ### Website
 
@@ -190,8 +218,10 @@ TreeIntro (Vue) ─▶ ChristmasTreeIntro ─▶ TreeRenderer ─▶ GlyphAtlas 
 - **Python** 3.10 or newer, for the gesture app.
 - **A webcam** (optional): without one, use the automatic mode.
 - **Node.js** 20 or newer and **npm**, for the website.
-- **An internet connection on the first app run,** to install the dependencies and download the MediaPipe hand model (about 8 MB).
+- **An internet connection on the first app run,** to install the dependencies and download the MediaPipe hand model (about 8 MB, cached in `~/.cache/gesture-tree/`, or in `$XDG_CACHE_HOME/gesture-tree/` when that variable is set).
 - **Camera permission on macOS:** allow camera access for the Terminal or your editor in **System Settings > Privacy & Security > Camera**.
+
+The gesture app was developed and tested on macOS. It uses only cross platform libraries, so it is expected to run on Windows and Linux as well; camera names are listed on macOS only.
 
 ### Cloning the Repository
 
@@ -207,7 +237,7 @@ cd gesture-tree
 python3 main.py
 ```
 
-On the first run, `main.py` creates a virtual environment (`.venv`) and installs the dependencies automatically. Later runs open the window right away.
+On the first run, `main.py` creates a virtual environment (`.venv`) and installs the dependencies automatically. Later runs open the window right away, and if a newer version needs additional packages, they are installed into the existing environment.
 
 To set up the environment manually:
 
@@ -218,13 +248,33 @@ pip install -r requirements.txt
 python3 main.py
 ```
 
-Some useful options:
+On Windows, activate the environment with `.venv\Scripts\activate`.
+
+The app can also be installed as a package, which provides the `xmas` command. It can be started with `python3 -m xmas` as well.
+
+```bash
+pip install -e ".[dev]"
+xmas
+```
+
+| Option                      | Description                                                          |
+| :-------------------------- | :------------------------------------------------------------------- |
+| `--auto`                    | Plays the full show without the camera                               |
+| `--fullscreen`              | Starts in fullscreen                                                 |
+| `--size WxH`                | Window size, for example `1200x900`                                  |
+| `--camera INDEX`            | Camera to use (default: the built-in camera)                         |
+| `--list-cameras`            | Lists the available cameras and exits                                |
+| `--message TEXT`            | Message shown below MERRY CHRISTMAS                                  |
+| `--signature TEXT`          | Signature shown in the footer                                        |
+| `--seed NUMBER`             | Random seed for the tree (default: `2026`)                           |
+| `--screenshot SECONDS FILE` | Saves the automatic mode frame at the given time to a file and exits |
 
 ```bash
 python3 main.py --fullscreen
 python3 main.py --auto --message "Happy holidays to the whole team!"
 python3 main.py --list-cameras
 python3 main.py --camera 1
+python3 main.py --screenshot 20 tree.png
 ```
 
 | Key or action | Function                                        |
@@ -235,7 +285,8 @@ python3 main.py --camera 1
 | `C`           | Switches to the next camera                     |
 | `F`           | Toggles fullscreen                              |
 | `S`           | Saves the current frame as a PNG on the Desktop |
-| `Esc` or `Q`  | Quits                                           |
+| `+` and `-`   | Adjust the idle spin speed of the tree          |
+| `Esc` or `Q`  | Quits (in fullscreen, `Esc` exits fullscreen)   |
 | Mouse drag    | Rotates and tilts the tree                      |
 | Mouse wheel   | Zooms                                           |
 
@@ -309,8 +360,9 @@ The gesture app runs locally and has no deployment step.
 │   ├── pyproject.toml           # Package metadata and Ruff and pytest configuration
 │   ├── requirements.txt         # Runtime dependencies
 │   ├── requirements-dev.txt     # Development dependencies (Ruff and pytest)
-│   ├── README.md                # Full app documentation
 │   ├── xmas/                    # Source code
+│   │   ├── __init__.py          # Package version and author
+│   │   ├── __main__.py          # Enables python3 -m xmas
 │   │   ├── app.py               # Window, main loop, keyboard, mouse and options
 │   │   ├── camera.py            # Webcam and hand tracking on a background thread
 │   │   ├── gestures.py          # Gesture recognition
@@ -321,7 +373,10 @@ The gesture app runs locally and has no deployment step.
 │   │   ├── effects.py           # Sky, stars, snow, bloom and vignette
 │   │   ├── title.py             # MERRY CHRISTMAS finale
 │   │   └── hud.py               # Title screen, fingertip trail and camera card
-│   └── tests/                   # Automated tests with synthetic hands
+│   └── tests/                   # Automated tests
+│       ├── handmade.py          # Synthetic hands and motion scripts
+│       ├── test_gestures.py     # Gesture recognition tests
+│       └── test_director.py     # Show direction tests
 │
 ├── site/                        # Nuxt website
 │   ├── nuxt.config.ts           # Nuxt configuration, fonts and global metadata
@@ -380,7 +435,14 @@ The gesture app runs locally and has no deployment step.
 
 ### Gesture App
 
-The test suite runs without a camera. It relies on synthetic hands (`tests/handmade.py`): landmark sequences that mimic a real hand, including tremor, sensor noise and dropped frames, scripted into still poses, strokes, circles and twirls. The 120 tests cover every gesture, false triggers (raising the hand, waving, resting) and the direction of the show.
+The test suite runs without a camera. It relies on synthetic hands (`tests/handmade.py`): landmark sequences that mimic a real hand, including tremor, sensor noise and dropped frames, scripted into still poses, strokes, circles and twirls. The 120 tests cover, among other cases:
+
+- twirls in both directions, flat and uneven loops, and the reaction time when a twirl starts and stops;
+- gestures that must never fire by mistake, such as a pinch from a closed fist or gifts dropping during a twirl;
+- single moment gestures that fire once and fire again only after the hand changes shape;
+- the pace of the build, the spin direction from any angle, the independence of the controls, the persistence of the view, and the zoom and tilt limits.
+
+When changing gesture recognition, add tests with synthetic hands that cover both the new behavior and the gestures it must not be confused with.
 
 ```bash
 cd gesture-tree
@@ -404,12 +466,35 @@ _Tools: vue-tsc and Prettier._ The intro performance was validated with automate
 
 ---
 
+## 🔒 Privacy
+
+All gesture processing happens locally. Camera frames are analyzed in memory to find the hands and are never stored or sent anywhere. The only network access is the one time download of the MediaPipe hand model from Google's public model storage. The website collects no data: the recipient name lives only in the link.
+
+---
+
+## 🩺 Troubleshooting
+
+| Problem                                          | Solution                                                                                                                             |
+| :----------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| The camera does not open on macOS                | Allow camera access for the Terminal (or the editor) in **System Settings > Privacy & Security > Camera**, then start the app again. |
+| The wrong camera opened (for example, an iPhone) | Press `C` to switch cameras, or run `--list-cameras` and then `--camera INDEX`.                                                      |
+| Gestures are missed or feel slow                 | Improve the lighting, keep the whole hand inside the frame and face the palm towards the camera.                                     |
+| The star does not light                          | The star only lights once the tree is decorated. Keep the other fingers up while pinching, so the pinch is not mistaken for a fist.  |
+| The first run takes a while                      | The dependencies are being installed and the hand model downloaded. This only happens once.                                          |
+| `Dependencies are still missing`                 | Install them manually with `.venv/bin/pip install -r requirements.txt`.                                                              |
+| No webcam is available                           | Run `python3 main.py --auto` or press `Enter` on the title screen.                                                                   |
+| The website intro does not play                  | Reduced motion is enabled in the system settings, so the intro is skipped on purpose.                                                |
+
+---
+
 ## 📖 References
 
 - **Hand tracking:** [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
 - **Motion smoothing:** [1€ Filter (One Euro Filter)](https://gery.casiez.net/1euro/)
 - **Window and drawing:** [pygame-ce documentation](https://pyga.me/docs/)
 - **Vectorized computing:** [NumPy documentation](https://numpy.org/doc/)
+- **Webcam capture:** [OpenCV VideoCapture](https://docs.opencv.org/4.x/d8/dfe/classcv_1_1VideoCapture.html)
+- **Linting and formatting:** [Ruff documentation](https://docs.astral.sh/ruff/)
 - **Website framework:** [Nuxt documentation](https://nuxt.com/docs)
 - **Composables:** [VueUse documentation](https://vueuse.org/functions)
 - **Canvas 2D:** [Canvas API on MDN](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
