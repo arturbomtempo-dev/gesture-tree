@@ -31,10 +31,11 @@ import { AUTHOR, FILM } from '~/data/site';
                         pequeno eco do maior presente já dado.
                     </p>
                     <blockquote v-reveal class="meaning__quote">
-                        <p>
-                            "Não tenham medo. Estou lhes trazendo boas novas de grande alegria, que
+                        <span class="meaning__quote-mark" aria-hidden="true">&ldquo;</span>
+                        <p class="meaning__quote-text">
+                            Não tenham medo. Estou lhes trazendo boas novas de grande alegria, que
                             são para todo o povo: Hoje, na cidade de Davi, lhes nasceu o Salvador,
-                            que é Cristo, o Senhor."
+                            que é Cristo, o Senhor.
                         </p>
                         <cite class="meaning__cite">Lucas 2:10-11</cite>
                     </blockquote>
@@ -110,15 +111,24 @@ import { AUTHOR, FILM } from '~/data/site';
 }
 
 .meaning__quote {
-    position: relative;
     display: grid;
-    gap: 1rem;
-    margin-block: 1rem;
-    padding: 0.25rem 0 0.25rem clamp(1.25rem, 3vw, 2rem);
-    border-left: 1px solid var(--color-gold);
+    gap: 1.25rem;
+    margin-block: 1.25rem;
+    padding-block: clamp(1.75rem, 4vw, 2.5rem);
+    border-block: 1px solid var(--color-line);
 }
 
-.meaning__quote p {
+.meaning__quote-mark {
+    height: 1.6rem;
+    font-family: var(--font-display);
+    font-size: 4.5rem;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--color-gold);
+    opacity: 0.85;
+}
+
+.meaning__quote-text {
     font-family: var(--font-display);
     font-size: clamp(1.25rem, 2.2vw, 1.55rem);
     font-style: italic;
