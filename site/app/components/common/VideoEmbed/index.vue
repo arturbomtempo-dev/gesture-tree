@@ -11,10 +11,15 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const playing = ref(false);
+const thumbnailQuality = ref<'maxresdefault' | 'hqdefault'>('maxresdefault');
 
 const thumbnail = computed(() =>
-    props.videoId ? `https://i.ytimg.com/vi/${props.videoId}/hqdefault.jpg` : ''
+    props.videoId ? `https://i.ytimg.com/vi/${props.videoId}/${thumbnailQuality.value}.jpg` : ''
 );
+
+function handleThumbnailError(): void {
+    thumbnailQuality.value = 'hqdefault';
+}
 
 const embedUrl = computed(() =>
     props.videoId
@@ -49,7 +54,14 @@ const embedUrl = computed(() =>
             :aria-label="`Reproduzir ${title}`"
             @click="playing = true"
         >
-            <img class="video-embed__thumbnail" :src="thumbnail" alt="" loading="lazy" />
+            <img
+                class="video-embed__thumbnail"
+                :src="thumbnail"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                @error="handleThumbnailError"
+            />
             <span class="video-embed__play">
                 <Play />
             </span>
@@ -100,7 +112,14 @@ const embedUrl = computed(() =>
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.8s var(--ease-out-expo);
+    filter: brightness(0.82);
+    transition:
+        transform 0.8s var(--ease-out-expo),
+        filter 0.5s ease;
+}
+
+.video-embed__poster:hover .video-embed__thumbnail {
+    filter: brightness(1);
 }
 
 .video-embed__poster:hover .video-embed__thumbnail {

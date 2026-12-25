@@ -9,8 +9,8 @@ export const AUTHOR: Credit = {
 };
 
 export const FILM = {
-    youtubeId: null as string | null,
-    title: 'O verdadeiro sentido do Natal',
+    youtubeId: 'dKx2m4u5HhQ' as string | null,
+    title: 'O nascimento de Jesus: a promessa que atravessou gerações',
 };
 
 export const PHOTO_CREDITS: readonly Credit[] = [
